@@ -1,0 +1,427 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isCapabilityTripId(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isTheme(val) {
+      return val is string && val in ['atlas', 'dino', 'space', 'forest', 'ocean', 'night', 'princess'];
+    }
+
+    function isValidVehicleIcon(vi) {
+      return vi is map &&
+        vi.keys().hasOnly(['type', 'customImageUrl']) &&
+        vi.type in ['theme', 'sports_car', 'pickup_truck', 'minivan', 'jeep', 'custom'] &&
+        (!('customImageUrl' in vi) || (vi.customImageUrl is string && vi.customImageUrl.size() <= 60000));
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() >= 3 && code.size() <= 16 && code.matches('^[A-Z0-9-]+$');
+    }
+
+    function isValidRoomCodeLock(data, roomCode) {
+      return data.keys().hasAll(['roomCode', 'tripId', 'createdAt']) &&
+        data.keys().hasOnly(['roomCode', 'tripId', 'createdAt']) &&
+        data.roomCode == roomCode &&
+        isValidRoomCode(data.roomCode) &&
+        isCapabilityTripId(data.tripId) &&
+        data.createdAt == request.time;
+    }
+
+    function isValidTrip(data, tripId) {
+      return data.keys().hasAll([
+          'tripId',
+          'roomCode',
+          'kidAccessPin',
+          'parentPinHash',
+          'title',
+          'theme',
+          'departureTime',
+          'trackingMode',
+          'previewPlaying',
+          'previewSpeedMultiplier',
+          'currentPosition',
+          'routeSummary',
+          'stops',
+          'family',
+          'milestones',
+          'snacks',
+          'dj',
+          'bingo',
+          'ownerUids',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tripId',
+          'roomCode',
+          'kidAccessPin',
+          'parentPinHash',
+          'title',
+          'theme',
+          'departureTime',
+          'trackingMode',
+          'previewPlaying',
+          'previewSpeedMultiplier',
+          'currentPosition',
+          'routeSummary',
+          'stops',
+          'family',
+          'milestones',
+          'snacks',
+          'dj',
+          'bingo',
+          'licensePlates',
+          'deviceProfiles',
+          'vehicleIcon',
+          'totalDays',
+          'currentDay',
+          'tripDate',
+          'dayDates',
+          'completed',
+          'completedAt',
+          'ownerUids',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.tripId == tripId &&
+        isCapabilityTripId(data.tripId) &&
+        isValidRoomCode(data.roomCode) &&
+        data.kidAccessPin is string &&
+        data.kidAccessPin.size() >= 4 &&
+        data.kidAccessPin.size() <= 16 &&
+        data.parentPinHash is string &&
+        data.parentPinHash.size() >= 10 &&
+        data.parentPinHash.size() <= 160 &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        isTheme(data.theme) &&
+        data.departureTime is string &&
+        data.departureTime.size() <= 48 &&
+        data.trackingMode in ['gps', 'preview'] &&
+        data.previewPlaying is bool &&
+        data.previewSpeedMultiplier is number &&
+        data.previewSpeedMultiplier >= 1 &&
+        data.previewSpeedMultiplier <= 40 &&
+        data.currentPosition is map &&
+        data.currentPosition.keys().hasOnly(['lat', 'lng', 'progressRatio', 'speedMph', 'updatedAt']) &&
+        data.currentPosition.lat is number &&
+        data.currentPosition.lng is number &&
+        data.currentPosition.progressRatio is number &&
+        data.currentPosition.speedMph is number &&
+        data.currentPosition.updatedAt is string &&
+        data.currentPosition.updatedAt.size() <= 48 &&
+        data.routeSummary is map &&
+        data.routeSummary.keys().hasOnly(['totalMeters', 'totalDurationSeconds', 'path', 'stopsSignature']) &&
+        data.routeSummary.totalMeters is number &&
+        data.routeSummary.totalDurationSeconds is number &&
+        data.routeSummary.path is list &&
+        data.routeSummary.path.size() <= 600 &&
+        (!('stopsSignature' in data.routeSummary) || (data.routeSummary.stopsSignature is string && data.routeSummary.stopsSignature.size() <= 512)) &&
+        data.stops is list &&
+        data.stops.size() >= 2 &&
+        data.stops.size() <= 30 &&
+        data.stops[0] is map &&
+        data.family is list &&
+        data.family.size() >= 1 &&
+        data.family.size() <= 16 &&
+        data.family[0] is map &&
+        data.milestones is list &&
+        data.milestones.size() <= 30 &&
+        data.snacks is list &&
+        data.snacks.size() <= 30 &&
+        data.dj is map &&
+        data.dj.keys().hasOnly(['activeDjId', 'turnNote', 'lastChangedAt', 'turnDurationSeconds', 'turnEndsAt']) &&
+        data.dj.activeDjId is string &&
+        data.dj.activeDjId.size() <= 64 &&
+        data.dj.turnNote is string &&
+        data.dj.turnNote.size() <= 200 &&
+        data.dj.lastChangedAt is string &&
+        data.dj.lastChangedAt.size() <= 48 &&
+        (!('turnDurationSeconds' in data.dj) || (data.dj.turnDurationSeconds is number && data.dj.turnDurationSeconds >= 15 && data.dj.turnDurationSeconds <= 3600)) &&
+        (!('turnEndsAt' in data.dj) || (data.dj.turnEndsAt is string && data.dj.turnEndsAt.size() <= 48)) &&
+        data.bingo is map &&
+        data.bingo.keys().hasOnly(['gridSize', 'ispyScore', 'items']) &&
+        data.bingo.gridSize is number &&
+        data.bingo.ispyScore is number &&
+        data.bingo.items is list &&
+        data.bingo.items.size() <= 36 &&
+        (!('licensePlates' in data) || (
+          data.licensePlates is map &&
+          data.licensePlates.keys().hasOnly(['spottedStates']) &&
+          data.licensePlates.spottedStates is list &&
+          data.licensePlates.spottedStates.size() <= 60
+        )) &&
+        (!('deviceProfiles' in data) || (
+          data.deviceProfiles is list &&
+          data.deviceProfiles.size() <= 16 &&
+          (data.deviceProfiles.size() == 0 || data.deviceProfiles[0] is map)
+        )) &&
+        (!('vehicleIcon' in data) || isValidVehicleIcon(data.vehicleIcon)) &&
+        (!('totalDays' in data) || (data.totalDays is number && data.totalDays >= 1 && data.totalDays <= 30)) &&
+        (!('currentDay' in data) || (data.currentDay is number && data.currentDay >= 1 && data.currentDay <= 30)) &&
+        (!('tripDate' in data) || (data.tripDate is string && (data.tripDate == '' || (data.tripDate.size() == 10 && data.tripDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))) &&
+        (!('dayDates' in data) || (data.dayDates is map && data.dayDates.size() <= 30)) &&
+        (!('completed' in data) || data.completed is bool) &&
+        (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 48)) &&
+        data.ownerUids is list &&
+        data.ownerUids.size() <= 10 &&
+        data.createdByUid is string &&
+        data.createdByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'preferredTheme',
+          'rememberedFamily',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'preferredTheme',
+          'rememberedFamily',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() <= 120 &&
+        data.email is string &&
+        data.email.size() <= 160 &&
+        isTheme(data.preferredTheme) &&
+        data.rememberedFamily is list &&
+        data.rememberedFamily.size() <= 16 &&
+        (data.rememberedFamily.size() == 0 || data.rememberedFamily[0] is map) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isClaimAction(tripId) {
+      return isVerifiedUser() &&
+        isCapabilityTripId(tripId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['ownerUids', 'updatedAt']) &&
+        incoming().ownerUids.size() <= 10 &&
+        incoming().ownerUids.hasAll(existing().ownerUids) &&
+        (request.auth.uid in incoming().ownerUids);
+    }
+
+    function isUnclaimAction(tripId) {
+      return isVerifiedUser() &&
+        isCapabilityTripId(tripId) &&
+        (request.auth.uid in existing().ownerUids) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['ownerUids', 'updatedAt']) &&
+        existing().ownerUids.hasAll(incoming().ownerUids) &&
+        !(request.auth.uid in incoming().ownerUids);
+    }
+
+    function isOwnerTripUpdate() {
+      return isVerifiedUser() &&
+        (request.auth.uid in existing().ownerUids) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'theme',
+          'departureTime',
+          'trackingMode',
+          'previewPlaying',
+          'previewSpeedMultiplier',
+          'currentPosition',
+          'routeSummary',
+          'stops',
+          'family',
+          'milestones',
+          'snacks',
+          'dj',
+          'bingo',
+          'licensePlates',
+          'deviceProfiles',
+          'vehicleIcon',
+          'totalDays',
+          'currentDay',
+          'tripDate',
+          'dayDates',
+          'completed',
+          'completedAt',
+          'parentPinHash',
+          'updatedAt'
+        ]);
+    }
+
+    function isCapabilityUpdate(tripId) {
+      return isCapabilityTripId(tripId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'theme',
+          'departureTime',
+          'trackingMode',
+          'previewPlaying',
+          'previewSpeedMultiplier',
+          'currentPosition',
+          'routeSummary',
+          'stops',
+          'family',
+          'milestones',
+          'snacks',
+          'dj',
+          'bingo',
+          'licensePlates',
+          'deviceProfiles',
+          'vehicleIcon',
+          'totalDays',
+          'currentDay',
+          'tripDate',
+          'dayDates',
+          'completed',
+          'completedAt',
+          'updatedAt'
+        ]);
+    }
+
+    match /trips/{tripId} {
+      allow get: if isValidId(tripId) && (
+        (isVerifiedUser() && (request.auth.uid in existing().ownerUids)) ||
+        isCapabilityTripId(tripId)
+      );
+
+      allow list: if isVerifiedUser() && (request.auth.uid in existing().ownerUids);
+
+      allow create: if isValidId(tripId) &&
+        isValidTrip(incoming(), tripId) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/roomCodes/$(incoming().roomCode)) &&
+        getAfter(/databases/$(database)/documents/roomCodes/$(incoming().roomCode)).data.roomCode == incoming().roomCode &&
+        getAfter(/databases/$(database)/documents/roomCodes/$(incoming().roomCode)).data.tripId == tripId &&
+        (
+          (
+            isVerifiedUser() &&
+            incoming().createdByUid == request.auth.uid &&
+            incoming().ownerUids.size() == 1 &&
+            (request.auth.uid in incoming().ownerUids)
+          ) ||
+          (
+            incoming().createdByUid == 'guest' &&
+            incoming().ownerUids.size() == 0
+          )
+        );
+
+      allow update: if isValidId(tripId) &&
+        isValidTrip(incoming(), tripId) &&
+        incoming().tripId == existing().tripId &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().kidAccessPin == existing().kidAccessPin &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isCapabilityUpdate(tripId) ||
+          isOwnerTripUpdate() ||
+          isClaimAction(tripId) ||
+          isUnclaimAction(tripId)
+        );
+
+      allow delete: if isValidId(tripId) &&
+        isVerifiedUser() &&
+        (request.auth.uid in existing().ownerUids);
+    }
+
+    match /roomCodes/{roomCode} {
+      // Allow get only when the roomCode doc does not yet exist (availability check)
+      // or when requested by a verified owner of the associated trip.
+      allow get: if isValidId(roomCode) &&
+        isValidRoomCode(roomCode) && (
+          resource == null ||
+          (
+            isVerifiedUser() &&
+            exists(/databases/$(database)/documents/trips/$(existing().tripId)) &&
+            (request.auth.uid in get(/databases/$(database)/documents/trips/$(existing().tripId)).data.ownerUids)
+          )
+        );
+
+      allow list: if false;
+
+      allow create: if isValidId(roomCode) &&
+        isValidRoomCode(roomCode) &&
+        isValidRoomCodeLock(incoming(), roomCode) &&
+        existsAfter(/databases/$(database)/documents/trips/$(incoming().tripId)) &&
+        getAfter(/databases/$(database)/documents/trips/$(incoming().tripId)).data.roomCode == roomCode;
+
+      allow update: if false;
+
+      allow delete: if isValidId(roomCode) &&
+        isValidRoomCode(roomCode) &&
+        resource != null &&
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/trips/$(existing().tripId)) &&
+        (request.auth.uid in get(/databases/$(database)/documents/trips/$(existing().tripId)).data.ownerUids) &&
+        !existsAfter(/databases/$(database)/documents/trips/$(existing().tripId));
+    }
+
+    match /userProfiles/{userId} {
+      allow get: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId;
+
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'preferredTheme',
+          'rememberedFamily',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) &&
+        isVerifiedUser() &&
+        request.auth.uid == userId;
+    }
+  }
+}

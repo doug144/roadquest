@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "TripRecord": {
+      "title": "TripRecord",
+      "description": "A persistent family road trip room keyed by a capability hash derived from roomCode and kidAccessPin, supporting login-free kid tablet access and multi-parent Google account claiming.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "description": "64-char SHA-256 capability ID derived from roomCode and kidAccessPin.",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Short uppercase room code shared with kids.",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9-]+$"
+        },
+        "kidAccessPin": {
+          "type": "string",
+          "description": "Kid Trip Access PIN required alongside roomCode to open the trip.",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "parentPinHash": {
+          "type": "string",
+          "description": "Salted SHA-256 hash of the separate Parent Control PIN.",
+          "minLength": 10,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the road trip.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "theme": {
+          "type": "string",
+          "description": "Active tablet visual theme.",
+          "enum": ["atlas", "dino", "space", "forest", "ocean", "night", "princess"]
+        },
+        "departureTime": {
+          "type": "string",
+          "description": "ISO-8601 departure timestamp.",
+          "maxLength": 48
+        },
+        "trackingMode": {
+          "type": "string",
+          "description": "Live GPS vs route preview simulation mode.",
+          "enum": ["gps", "preview"]
+        },
+        "previewPlaying": {
+          "type": "boolean",
+          "description": "Whether route preview simulation is currently running."
+        },
+        "previewSpeedMultiplier": {
+          "type": "number",
+          "description": "Simulation speed multiplier (1-40)."
+        },
+        "currentPosition": {
+          "type": "object",
+          "description": "Current vehicle lat/lng, route progressRatio, and speedMph."
+        },
+        "routeSummary": {
+          "type": "object",
+          "description": "Cached route totalMeters, totalDurationSeconds, sampled path points, and optional stopsSignature hash."
+        },
+        "stops": {
+          "type": "array",
+          "description": "Ordered list of route stops with planned stopDurationMinutes (0 default for start/end, 15 default for intermediate stops), stories, facts, and trivia."
+        },
+        "family": {
+          "type": "array",
+          "description": "Family members (parents and kids) participating in the trip."
+        },
+        "milestones": {
+          "type": "array",
+          "description": "Progress milestones and badges unlocked along the trip."
+        },
+        "snacks": {
+          "type": "array",
+          "description": "Mystery snacks vault locked until parent reveal and kid claim."
+        },
+        "dj": {
+          "type": "object",
+          "description": "Current Car DJ turn state including activeDjId, turnNote, lastChangedAt, turnDurationSeconds (15-3600), and turnEndsAt ISO timestamp."
+        },
+        "bingo": {
+          "type": "object",
+          "description": "Picture Road Trip Bingo items and score."
+        },
+        "licensePlates": {
+          "type": "object",
+          "description": "US License Plate Game spotted state codes (spottedStates array)."
+        },
+        "deviceProfiles": {
+          "type": "array",
+          "description": "Bounded list (max 16) of named device profiles storing per-profile theme, picture bingo progress, license plates spotted, and stop trivia answers."
+        },
+        "vehicleIcon": {
+          "type": "object",
+          "description": "Selected map car icon configuration (type: theme | sports_car | pickup_truck | minivan | jeep | custom, and optional compressed customImageUrl)."
+        },
+        "totalDays": {
+          "type": "number",
+          "description": "Total number of days in the trip (defaults to 1, max 30)."
+        },
+        "currentDay": {
+          "type": "number",
+          "description": "Currently active trip day (1..totalDays)."
+        },
+        "tripDate": {
+          "type": "string",
+          "description": "Primary ISO calendar date (YYYY-MM-DD) for single-day trips or Day 1 anchor.",
+          "maxLength": 16
+        },
+        "dayDates": {
+          "type": "object",
+          "description": "Map of trip day numbers ('1'..'30') to YYYY-MM-DD date strings (non-consecutive dates supported)."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the trip has been marked completed after arrival (disables location tracking while keeping the trip viewable)."
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 48,
+          "description": "ISO-8601 timestamp when the trip was marked completed."
+        },
+        "ownerUids": {
+          "type": "array",
+          "description": "Bounded list (max 10) of Google Firebase UIDs for parents who claimed this trip."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Firebase UID of the creator or 'guest'.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the trip was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest trip update."
+        }
+      },
+      "required": [
+        "tripId",
+        "roomCode",
+        "kidAccessPin",
+        "parentPinHash",
+        "title",
+        "theme",
+        "departureTime",
+        "trackingMode",
+        "previewPlaying",
+        "previewSpeedMultiplier",
+        "currentPosition",
+        "routeSummary",
+        "stops",
+        "family",
+        "milestones",
+        "snacks",
+        "dj",
+        "bingo",
+        "ownerUids",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private parent profile storing email PII, preferred theme, and remembered family roster.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Parent display name.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email (strictly private).",
+          "maxLength": 160
+        },
+        "preferredTheme": {
+          "type": "string",
+          "description": "Remembered default tablet theme.",
+          "enum": ["atlas", "dino", "space", "forest", "ocean", "night", "princess"]
+        },
+        "rememberedFamily": {
+          "type": "array",
+          "description": "Saved family members pre-filled when creating new trips (max 16)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "preferredTheme",
+        "rememberedFamily",
+        "updatedAt"
+      ]
+    },
+    "RoomCodeLock": {
+      "title": "RoomCodeLock",
+      "description": "Global uniqueness reservation document binding an active Room Code to exactly one TripRecord.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "Unique uppercase Room Code matching the document ID.",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9-]+$"
+        },
+        "tripId": {
+          "type": "string",
+          "description": "64-char SHA-256 capability ID of the trip that owns this Room Code.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room code lock was created."
+        }
+      },
+      "required": ["roomCode", "tripId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/TripRecord" },
+      "description": "Persistent family road trips keyed by capability hash sha256(roomCode + kidAccessPin)."
+    },
+    "/roomCodes/{roomCode}": {
+      "schema": { "$ref": "#/entities/RoomCodeLock" },
+      "description": "Global uniqueness lock collection ensuring each Room Code can only belong to one active trip."
+    },
+    "/userProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private parent profile & remembered family members, strictly readable/writable by the owning user."
+    }
+  }
+}

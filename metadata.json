@@ -1,0 +1,6 @@
+{
+  "name": "RoadQuest",
+  "description": "Interactive family road trip tablet companion with live Google Maps progress, themed kid activities, offline mode, and a PIN-protected smartphone parent control panel.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
