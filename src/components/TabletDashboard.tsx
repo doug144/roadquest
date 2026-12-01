@@ -554,7 +554,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
                 className={`min-h-[44px] px-3 rounded-xl ${t.surfaceMutedBg} text-xs font-semibold flex items-center gap-1.5 cursor-pointer`}
               >
                 <Shield className="w-4 h-4 shrink-0" />
-                <span>Parent</span>
+                <span>Management</span>
               </button>
               <div className="relative">
                 <button
@@ -603,7 +603,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
                       className={`w-full min-h-[44px] px-3 rounded-xl hover:opacity-90 ${t.surfaceMutedBg} text-xs font-semibold flex items-center gap-2.5 cursor-pointer`}
                     >
                       <QrCode className="w-4 h-4" />
-                      <span>Pair Parent Phone</span>
+                      <span>Pair Management Device</span>
                     </button>
                     <button
                       type="button"
@@ -750,7 +750,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              title="Pair parent smartphone"
+              title="Pair management device"
               className={`min-h-[44px] min-w-[44px] rounded-xl ${t.surfaceMutedBg} flex items-center justify-center cursor-pointer`}
             >
               <QrCode className="w-4 h-4" />
@@ -784,7 +784,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
               className={`min-h-[44px] px-3 rounded-xl ${t.surfaceMutedBg} text-xs font-semibold flex items-center gap-1.5 cursor-pointer`}
             >
               <Shield className="w-4 h-4" />
-              <span>Parent</span>
+              <span>Management</span>
             </button>
           </div>
         </div>
@@ -1046,6 +1046,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
         stop={selectedStop}
         theme={profileRoom.theme}
         stopDurationMinutes={selectedStopDetail?.stopDurationMinutes}
+        isOvernight={selectedStopDetail?.isOvernight}
         etaDate={selectedStopDetail?.etaDate}
         minutesAway={selectedStopDetail?.minutesAway}
         milesAway={selectedStopDetail?.milesAway}
@@ -1242,7 +1243,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className={`w-full max-w-sm rounded-3xl border ${t.borderColor} ${t.surfaceBg} ${t.textPrimary} p-6 shadow-2xl text-center space-y-4`}>
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-xl font-bold">Pair Parent Smartphone</h3>
+              <h3 className="font-display text-xl font-bold">Pair Management Device</h3>
               <button
                 type="button"
                 onClick={() => setShowQrModal(false)}
@@ -1252,7 +1253,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
               </button>
             </div>
             <p className={`text-sm ${t.textSecondary}`}>
-              Scan with a parent&apos;s phone to open the PIN-protected control panel for trip{' '}
+              Scan with a phone to open the PIN-protected management view for trip{' '}
               <strong className="font-mono-tabular">{room.roomCode}</strong>
               {room.kidAccessPin ? (
                 <>
@@ -1264,7 +1265,7 @@ export const TabletDashboard: React.FC<TabletDashboardProps> = ({
             </p>
             {qrDataUrl && (
               <div className="inline-block p-3 bg-white rounded-2xl shadow">
-                <img src={qrDataUrl} alt="Parent control panel QR code" className="w-48 h-48" />
+                <img src={qrDataUrl} alt="Management view QR code" className="w-48 h-48" />
               </div>
             )}
             <div className={`text-xs ${t.textSecondary} break-all`}>

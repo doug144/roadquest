@@ -10,6 +10,7 @@ export const DestinationSheet: React.FC<{
   stop: WaypointStop | null;
   theme: ThemeId;
   stopDurationMinutes?: number;
+  isOvernight?: boolean;
   etaDate?: Date;
   minutesAway?: number;
   milesAway?: number;
@@ -20,6 +21,7 @@ export const DestinationSheet: React.FC<{
   stop,
   theme,
   stopDurationMinutes,
+  isOvernight = false,
   etaDate,
   minutesAway = 0,
   milesAway = 0,
@@ -65,13 +67,20 @@ export const DestinationSheet: React.FC<{
             <div className="min-w-0">
               <div className={`text-xs font-medium ${t.textSecondary} flex items-center gap-2 flex-wrap`}>
                 <span>{stop.customLabel || 'Waypoint'}</span>
-                {(stopDurationMinutes ?? stop.stopDurationMinutes ?? 0) > 0 && (
+                {isOvernight ? (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono-tabular">
-                      {stopDurationMinutes ?? stop.stopDurationMinutes}m stop
-                    </span>
+                    <span className="font-semibold">Overnight</span>
                   </>
+                ) : (
+                  (stopDurationMinutes ?? stop.stopDurationMinutes ?? 0) > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-tabular">
+                        {stopDurationMinutes ?? stop.stopDurationMinutes}m stop
+                      </span>
+                    </>
+                  )
                 )}
                 {etaDate && (
                   <>

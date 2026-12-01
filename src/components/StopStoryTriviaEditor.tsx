@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Check, Copy, FileJson, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { BookOpen, Check, Copy, FileJson, Moon, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { THEMES } from '../data/themes';
 import {
   buildManualGeminiPromptForStop,
@@ -24,6 +24,8 @@ const MARKER_CATEGORIES: Array<{ id: MarkerCategory; label: string }> = [
 interface StopStoryTriviaEditorProps {
   stop: WaypointStop;
   isEndpoint?: boolean;
+  isOvernight?: boolean;
+  nextStopDayNumber?: number;
   totalDays: number;
   tripDate?: string;
   dayDates?: Record<string, string>;
@@ -37,6 +39,8 @@ interface StopStoryTriviaEditorProps {
 export const StopStoryTriviaEditor: React.FC<StopStoryTriviaEditorProps> = ({
   stop,
   isEndpoint = false,
+  isOvernight = false,
+  nextStopDayNumber,
   totalDays,
   tripDate,
   dayDates,
@@ -83,12 +87,19 @@ export const StopStoryTriviaEditor: React.FC<StopStoryTriviaEditorProps> = ({
     0,
     Math.min(720, Math.round(Number(stopDurationMinutes) || 0))
   );
+  const effectiveIsOvernight =
+    totalDays > 1 && !isEndpoint
+      ? nextStopDayNumber !== undefined
+        ? nextStopDayNumber > dayNumber
+        : isOvernight
+      : false;
+  const effectiveSaveDuration = effectiveIsOvernight ? 0 : normalizedDraftDuration;
 
   const hasUnsavedChanges =
     customLabel !== (stop.customLabel || '') ||
     markerCategory !== stop.markerCategory ||
     dayNumber !== Math.max(1, stop.dayNumber || 1) ||
-    normalizedDraftDuration !== defaultStopDuration ||
+    (!effectiveIsOvernight && normalizedDraftDuration !== defaultStopDuration) ||
     storyTitle !== (stop.storyTitle || '') ||
     storyBody !== (stop.storyBody || '') ||
     JSON.stringify(funFacts) !== JSON.stringify(stop.funFacts || []) ||
@@ -137,7 +148,7 @@ export const StopStoryTriviaEditor: React.FC<StopStoryTriviaEditorProps> = ({
         customLabel: customLabel.trim() || stop.name,
         markerCategory,
         dayNumber: Math.max(1, Math.min(totalDays, dayNumber)),
-        stopDurationMinutes: normalizedDraftDuration,
+        stopDurationMinutes: effectiveSaveDuration,
         storyTitle: storyTitle.trim() || `Exploring ${stop.name}`,
         storyBody: storyBody.trim(),
         funFacts: cleanedFacts,
@@ -201,7 +212,7 @@ export const StopStoryTriviaEditor: React.FC<StopStoryTriviaEditorProps> = ({
             customLabel: customLabel.trim() || stop.name,
             markerCategory,
             dayNumber: Math.max(1, Math.min(totalDays, dayNumber)),
-            stopDurationMinutes: normalizedDraftDuration,
+            stopDurationMinutes: effectiveSaveDuration,
             storyTitle: nextTitle.trim() || `Exploring ${stop.name}`,
             storyBody: nextBody.trim(),
             funFacts: nextFacts.map((f) => f.trim()).filter(Boolean),
@@ -461,37 +472,48 @@ export const StopStoryTriviaEditor: React.FC<StopStoryTriviaEditorProps> = ({
 
         <div>
           <label className={`block text-[11px] font-semibold ${t.textSecondary} mb-1`}>
-            Stop Time (min)
+            {effectiveIsOvernight ? 'Stop Status' : 'Stop Time (min)'}
           </label>
-          <input
-            type="number"
-            min={0}
-            max={720}
-            step={5}
-            value={stopDurationMinutes}
-            onChange={(e) =>
-              setStopDurationMinutes(
-                Math.max(0, Math.min(720, Math.round(Number(e.target.value) || 0)))
-              )
-            }
-            className={`w-full min-h-[44px] px-3 rounded-lg font-mono-tabular text-base sm:text-xs ${fieldCls}`}
-          />
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {[0, 15, 30, 45, 60].map((mins) => (
-              <button
-                key={mins}
-                type="button"
-                onClick={() => setStopDurationMinutes(mins)}
-                className={`px-2 py-0.5 rounded text-[10px] font-mono-tabular font-semibold border cursor-pointer ${
-                  normalizedDraftDuration === mins
-                    ? `${t.accentBg} ${accentBtnText} border-transparent`
-                    : `${t.borderColor} ${t.surfaceBg} ${t.textSecondary} hover:opacity-90`
-                }`}
-              >
-                {mins}m
-              </button>
-            ))}
-          </div>
+          {effectiveIsOvernight ? (
+            <div
+              className={`min-h-[44px] px-3 py-2 rounded-lg border ${t.borderColor} ${t.surfaceBg} flex items-center gap-2 text-xs font-semibold ${t.accentText}`}
+            >
+              <Moon className="w-4 h-4 shrink-0" />
+              <span>Overnight (Day {dayNumber} end)</span>
+            </div>
+          ) : (
+            <>
+              <input
+                type="number"
+                min={0}
+                max={720}
+                step={5}
+                value={stopDurationMinutes}
+                onChange={(e) =>
+                  setStopDurationMinutes(
+                    Math.max(0, Math.min(720, Math.round(Number(e.target.value) || 0)))
+                  )
+                }
+                className={`w-full min-h-[44px] px-3 rounded-lg font-mono-tabular text-base sm:text-xs ${fieldCls}`}
+              />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {[0, 15, 30, 45, 60].map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => setStopDurationMinutes(mins)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono-tabular font-semibold border cursor-pointer ${
+                      normalizedDraftDuration === mins
+                        ? `${t.accentBg} ${accentBtnText} border-transparent`
+                        : `${t.borderColor} ${t.surfaceBg} ${t.textSecondary} hover:opacity-90`
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         {totalDays > 1 && (

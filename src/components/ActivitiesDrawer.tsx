@@ -228,7 +228,7 @@ export const ActivitiesDrawer: React.FC<ActivitiesDrawerProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {stats.stopDetails.map(({ stop, stopDurationMinutes, etaDate, isPassed, minutesAway, milesAway }) => (
+                {stats.stopDetails.map(({ stop, stopDurationMinutes, isOvernight, etaDate, isPassed, minutesAway, milesAway }) => (
                   <button
                     key={stop.id}
                     type="button"
@@ -245,11 +245,18 @@ export const ActivitiesDrawer: React.FC<ActivitiesDrawerProps> = ({
                     <div className="min-w-0 flex-1">
                       <div className={`text-xs ${t.textSecondary} flex items-center gap-2 flex-wrap`}>
                         <span>Stop {stop.order + 1}</span>
-                        {stopDurationMinutes > 0 && (
+                        {isOvernight ? (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-mono-tabular">{stopDurationMinutes}m stop</span>
+                            <span className="font-semibold">Overnight</span>
                           </>
+                        ) : (
+                          stopDurationMinutes > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono-tabular">{stopDurationMinutes}m stop</span>
+                            </>
+                          )
                         )}
                         {(room.totalDays || 1) > 1 && (
                           <>
@@ -423,7 +430,7 @@ export const ActivitiesDrawer: React.FC<ActivitiesDrawerProps> = ({
                     Snack Vault Is Empty
                   </h4>
                   <p className={`text-xs ${t.textSecondary} max-w-md mx-auto`}>
-                    Parents can add surprise snacks or copy snacks from a past trip inside the Parent Control Panel!
+                    Parents can add surprise snacks or copy snacks from a past trip inside the Management View!
                   </p>
                 </div>
               ) : (

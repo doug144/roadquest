@@ -95,6 +95,7 @@ export async function createCloudTrip(payload: {
   totalDays?: number;
   tripDate?: string;
   dayDates?: Record<string, string>;
+  deviceProfiles?: import('../types/trip').DeviceProfile[];
   importedTrip?: TripRoom;
 }): Promise<{ record: CloudTripRecord; parentToken: string }> {
   const normalizedInput = normalizeRoomCode(payload.roomCode);
@@ -119,6 +120,9 @@ export async function createCloudTrip(payload: {
         payload.family && payload.family.length > 0
           ? payload.family
           : payload.importedTrip.family,
+      ...(payload.deviceProfiles !== undefined
+        ? { deviceProfiles: payload.deviceProfiles }
+        : {}),
       updatedAt: new Date().toISOString(),
     };
   } else if (payload.startStop && payload.endStop) {
@@ -138,6 +142,7 @@ export async function createCloudTrip(payload: {
       totalDays: payload.totalDays,
       tripDate: payload.tripDate,
       dayDates: payload.dayDates,
+      deviceProfiles: payload.deviceProfiles,
     });
   } else {
     throw new Error('Please choose both a Start Stop and an End Stop.');
@@ -168,7 +173,7 @@ export async function authenticateParentControlPin(
   const record = await fetchTripById(tripId);
   const valid = await verifyParentPin(pin, record.parentPinHash);
   if (!valid) {
-    throw new Error('Incorrect Parent Control PIN.');
+    throw new Error('Incorrect Management PIN.');
   }
   return {
     parentToken: `parent:${record.tripId}:${Date.now()}`,

@@ -843,12 +843,18 @@ const InnerGoogleMap: React.FC<LiveMapCanvasProps> = ({
           }}
         />
 
-        {visibleStops.map(({ stop, stopDurationMinutes, isPassed, etaDate }) => (
+        {visibleStops.map(({ stop, stopDurationMinutes, isOvernight, isPassed, etaDate }) => (
           <AdvancedMarker
             key={stop.id}
             position={{ lat: stop.lat, lng: stop.lng }}
             onClick={() => onSelectStop(stop)}
-            title={`${stop.name} · ETA ${formatEtaTime(etaDate)}${stopDurationMinutes > 0 ? ` (${stopDurationMinutes}m stop)` : ''}`}
+            title={`${stop.name} · ETA ${formatEtaTime(etaDate)}${
+              isOvernight
+                ? ' (Overnight)'
+                : stopDurationMinutes > 0
+                  ? ` (${stopDurationMinutes}m stop)`
+                  : ''
+            }`}
           >
             <WaypointMarkerBadge
               category={stop.markerCategory}

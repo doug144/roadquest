@@ -587,7 +587,7 @@ export async function createTripInFirestore(opts: {
     throw new Error('Kid Trip Access PIN must be at least 4 characters.');
   }
   if (parentPin.length < 4) {
-    throw new Error('Parent Control PIN must be at least 4 characters.');
+    throw new Error('Management PIN must be at least 4 characters.');
   }
 
   const tripId = await computeTripCapabilityId(code, kidPin);

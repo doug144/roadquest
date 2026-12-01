@@ -2,6 +2,7 @@ import { haversineMeters } from '../lib/routeMath.ts';
 import { resolveNormalizedDates } from '../lib/tripDates.ts';
 import type {
   BingoItem,
+  DeviceProfile,
   FamilyMember,
   Milestone,
   MysterySnack,
@@ -90,6 +91,7 @@ export interface CleanTripOptions {
   totalDays?: number;
   tripDate?: string;
   dayDates?: Record<string, string>;
+  deviceProfiles?: DeviceProfile[];
 }
 
 export function createCleanTripRoom(opts: CleanTripOptions): TripRoom {
@@ -241,7 +243,7 @@ export function createCleanTripRoom(opts: CleanTripOptions): TripRoom {
         estimatedDistanceFromPrevMeters: 0,
         stopDurationMinutes: 0,
         storyTitle: `Rolling Out of ${opts.startStop.name}!`,
-        storyBody: `Adventure begins at ${opts.startStop.name}. Tap the map or add intermediate stops from the Parent Control Panel anytime!`,
+        storyBody: `Adventure begins at ${opts.startStop.name}. Tap the map or add intermediate stops from the Management View anytime!`,
         funFacts: [],
         trivia: [],
         visited: true,
@@ -285,6 +287,9 @@ export function createCleanTripRoom(opts: CleanTripOptions): TripRoom {
     licensePlates: {
       spottedStates: [],
     },
+    ...(opts.deviceProfiles && opts.deviceProfiles.length > 0
+      ? { deviceProfiles: opts.deviceProfiles }
+      : {}),
     updatedAt: now.toISOString(),
   };
 }

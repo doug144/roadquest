@@ -9,13 +9,17 @@ import {
   loadUserProfile,
   saveUserProfile,
   unclaimTripById,
+  updateTripRoomFields,
 } from './firestoreTrips';
 import { formatFirestoreErrorForUser } from './firebase';
 import { googleSignIn, initAuth, logoutGoogle } from './googleAuth';
+import { getOfflineBundle, saveOfflineBundle } from './offline';
+import { saveConnectedTrip } from './sessionPersistence';
 import type {
   CloudTripRecord,
   FamilyMember,
   ThemeId,
+  TripRoom,
   UserProfileData,
 } from '../types/trip';
 
@@ -36,6 +40,7 @@ export interface RoadQuestAccountController {
   claimTripWithPin: (roomCode: string, kidAccessPin: string) => Promise<CloudTripRecord>;
   claimCurrentTrip: (tripId: string) => Promise<CloudTripRecord>;
   unclaimTrip: (record: CloudTripRecord) => Promise<void>;
+  closeTrip: (record: CloudTripRecord) => Promise<void>;
   saveRememberedFamily: (
     family: FamilyMember[],
     preferredTheme?: ThemeId
@@ -168,6 +173,68 @@ export function useRoadQuestAccount(): RoadQuestAccountController {
     [user]
   );
 
+  const closeTrip = useCallback(async (record: CloudTripRecord) => {
+    const nowIso = new Date().toISOString();
+    const sortedStops = [...record.room.stops].sort((a, b) => a.order - b.order);
+    const dest = sortedStops[sortedStops.length - 1];
+    const nextStops = record.room.stops.map((s) => ({ ...s, visited: true }));
+    const nextPosition = {
+      lat: dest?.lat ?? record.room.currentPosition.lat,
+      lng: dest?.lng ?? record.room.currentPosition.lng,
+      progressRatio: 1,
+      speedMph: 0,
+      updatedAt: nowIso,
+    };
+    const nextRoom: TripRoom = {
+      ...record.room,
+      completed: true,
+      completedAt: nowIso,
+      previewPlaying: false,
+      stops: nextStops,
+      currentPosition: nextPosition,
+      updatedAt: nowIso,
+    };
+
+    await updateTripRoomFields(record.tripId, nextRoom, record.room.kidAccessPin || '', {
+      patch: {
+        completed: true,
+        completedAt: nowIso,
+        previewPlaying: false,
+        stops: nextStops,
+        currentPosition: nextPosition,
+      },
+    });
+
+    setClaimedTrips((prev) =>
+      prev.map((item) =>
+        item.tripId === record.tripId ? { ...item, room: nextRoom } : item
+      )
+    );
+
+    saveConnectedTrip({
+      tripId: record.tripId,
+      roomCode: nextRoom.roomCode,
+      kidPin: nextRoom.kidAccessPin || null,
+      title: nextRoom.title,
+      theme: nextRoom.theme,
+      vehicleIcon: nextRoom.vehicleIcon,
+      totalDays: nextRoom.totalDays,
+      tripDate: nextRoom.tripDate || '',
+      dayDates: nextRoom.dayDates || {},
+      completed: true,
+      completedAt: nowIso,
+    });
+
+    try {
+      const existingOffline = await getOfflineBundle(nextRoom.roomCode);
+      if (existingOffline) {
+        await saveOfflineBundle(nextRoom);
+      }
+    } catch {
+      // Ignore offline storage errors
+    }
+  }, []);
+
   const saveRememberedFamily = useCallback(
     async (family: FamilyMember[], preferredTheme?: ThemeId) => {
       if (!user) {
@@ -247,6 +314,7 @@ export function useRoadQuestAccount(): RoadQuestAccountController {
     claimTripWithPin,
     claimCurrentTrip,
     unclaimTrip,
+    closeTrip,
     saveRememberedFamily,
     requestDeleteTrip,
     cancelConfirm,

@@ -1014,7 +1014,7 @@ export async function exportTripToPdf(room: TripRoom): Promise<void> {
   let curY = margin + 15;
   const triviaAnswers: string[] = [];
 
-  for (const { stop, stopDurationMinutes, etaDate } of stats.stopDetails) {
+  for (const { stop, stopDurationMinutes, isOvernight, etaDate } of stats.stopDetails) {
     const innerW = curColW - 7;
     const storyText =
       stop.storyBody?.trim() ||
@@ -1029,7 +1029,11 @@ export async function exportTripToPdf(room: TripRoom): Promise<void> {
       (room.totalDays || 1) > 1
         ? ` (Day ${stopDay}${stopDayDate ? ` · ${formatTripDateCompact(stopDayDate)}` : ''})`
         : '';
-    const dwellTag = stopDurationMinutes > 0 ? `  ·  ${stopDurationMinutes}m stop` : '';
+    const dwellTag = isOvernight
+      ? '  ·  Overnight'
+      : stopDurationMinutes > 0
+        ? `  ·  ${stopDurationMinutes}m stop`
+        : '';
     const headerLabel = `Stop ${stop.order + 1}: ${stop.name}${dayTag}${dwellTag}  ·  ETA ${formatEtaTime(etaDate)}`;
     const headerLines = doc.splitTextToSize(headerLabel, innerW) as string[];
 

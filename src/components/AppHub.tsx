@@ -5,6 +5,9 @@ import {
   ArrowUpDown,
   BookmarkCheck,
   CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Cloud,
   CloudDownload,
   Copy,
@@ -47,8 +50,11 @@ import {
   fillConsecutiveDayDates,
   formatTripDateCompact,
   formatTripDateRangeLabel,
+  formatTripDateShort,
   getOrderedDayDates,
   getTodayIsoDate,
+  getTripEndDateIso,
+  hasTripDatePassed,
   resolveNormalizedDates,
   sanitizeDayDates,
   sanitizeTripDate,
@@ -56,6 +62,7 @@ import {
 import { parseImportedTripJson, resetTripRoomProgress } from '../lib/tripTransfer';
 import type { RoadQuestAccountController } from '../lib/useRoadQuestAccount';
 import type {
+  DeviceProfile,
   FamilyMember,
   OfflineTripBundle,
   ThemeId,
@@ -143,6 +150,14 @@ export const AppHub: React.FC<AppHubProps> = ({
   const [copyMilestones, setCopyMilestones] = useState(false);
   const [copyTheme, setCopyTheme] = useState(false);
   const [copyFamily, setCopyFamily] = useState(false);
+  const [selectedCopyProfileIds, setSelectedCopyProfileIds] = useState<string[]>([]);
+  const [activeSectionOpen, setActiveSectionOpen] = useState(true);
+  const [completedSectionOpen, setCompletedSectionOpen] = useState<boolean | null>(null);
+  const [closingTripId, setClosingTripId] = useState<string | null>(null);
+  const [closeTripError, setCloseTripError] = useState<string | null>(null);
+  const [dismissedCloseOfferIds, setDismissedCloseOfferIds] = useState<
+    Record<string, boolean>
+  >({});
 
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -253,6 +268,20 @@ export const AppHub: React.FC<AppHubProps> = ({
     [account.claimedTrips, tripSortOrder]
   );
 
+  const activeClaimedTrips = useMemo(
+    () => sortedClaimedTrips.filter((rec) => !rec.room.completed),
+    [sortedClaimedTrips]
+  );
+
+  const completedClaimedTrips = useMemo(
+    () => sortedClaimedTrips.filter((rec) => Boolean(rec.room.completed)),
+    [sortedClaimedTrips]
+  );
+
+  const isCompletedSectionOpen =
+    completedSectionOpen ??
+    (activeClaimedTrips.length === 0 && completedClaimedTrips.length > 0);
+
   const sortedVisibleConnectedTrips = useMemo(() => {
     const offlineByCode = new Map(
       offlineTrips.map((b) => [b.roomCode.toUpperCase(), b.tripSnapshot])
@@ -353,7 +382,7 @@ export const AppHub: React.FC<AppHubProps> = ({
     }
     if (newParentPin.trim().length < 4) {
       setCreateError(
-        'Please set a separate Parent Control PIN of at least 4 characters.'
+        'Please set a separate Management PIN of at least 4 characters.'
       );
       return;
     }
@@ -448,6 +477,25 @@ export const AppHub: React.FC<AppHubProps> = ({
         totalDays: newTotalDays,
       });
 
+      const copiedDeviceProfiles: DeviceProfile[] | undefined =
+        selectedCopySource &&
+        selectedCopySource.deviceProfiles &&
+        selectedCopySource.deviceProfiles.length > 0 &&
+        selectedCopyProfileIds.length > 0
+          ? selectedCopySource.deviceProfiles
+              .filter((p) => selectedCopyProfileIds.includes(p.id))
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                theme: p.theme,
+                bingoSpottedIds: [],
+                bingoScore: 0,
+                spottedPlates: [],
+                triviaAnswers: {},
+                lastActiveAt: new Date().toISOString(),
+              }))
+          : undefined;
+
       const { record, parentToken } = await createCloudTrip({
         roomCode: code,
         kidAccessPin: newKidPin.trim(),
@@ -477,6 +525,7 @@ export const AppHub: React.FC<AppHubProps> = ({
           selectedCopySource && copyMilestones
             ? selectedCopySource.milestones
             : undefined,
+        deviceProfiles: copiedDeviceProfiles,
         importedTrip: preparedImport,
       });
 
@@ -570,6 +619,14 @@ export const AppHub: React.FC<AppHubProps> = ({
     }
   };
 
+  const handleSelectCopySource = (sourceId: string) => {
+    setCopySourceId(sourceId);
+    const sourceTrip = copySources.find((c) => c.id === sourceId)?.trip;
+    setSelectedCopyProfileIds(
+      (sourceTrip?.deviceProfiles || []).map((p) => p.id)
+    );
+  };
+
   const startCopyNewTripFrom = (sourceId: string) => {
     const today = getTodayIsoDate();
     setImportedTrip(null);
@@ -578,7 +635,7 @@ export const AppHub: React.FC<AppHubProps> = ({
     setNewTitle('');
     setNewTripDate(today);
     setNewDayDates({ '1': today });
-    setCopySourceId(sourceId);
+    handleSelectCopySource(sourceId);
     setCopySnacks(true);
     setCopyBingo(true);
     setCreateStep('stops');
@@ -894,7 +951,7 @@ export const AppHub: React.FC<AppHubProps> = ({
                     </label>
                     <select
                       value={copySourceId}
-                      onChange={(e) => setCopySourceId(e.target.value)}
+                      onChange={(e) => handleSelectCopySource(e.target.value)}
                       className="w-full min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-base sm:text-xs"
                     >
                       <option value="">
@@ -908,62 +965,145 @@ export const AppHub: React.FC<AppHubProps> = ({
                     </select>
 
                     {selectedCopySource && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1 text-xs">
-                        <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
-                          <input
-                            type="checkbox"
-                            checked={copySnacks}
-                            onChange={(e) => setCopySnacks(e.target.checked)}
-                            className="accent-[#C2592B] w-4 h-4"
-                          />
-                          <span>
-                            Snacks ({selectedCopySource.snacks.length})
-                          </span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
-                          <input
-                            type="checkbox"
-                            checked={copyBingo}
-                            onChange={(e) => setCopyBingo(e.target.checked)}
-                            className="accent-[#C2592B] w-4 h-4"
-                          />
-                          <span>
-                            Custom Bingo ({selectedCopySource.bingo.items.length})
-                          </span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
-                          <input
-                            type="checkbox"
-                            checked={copyMilestones}
-                            onChange={(e) => setCopyMilestones(e.target.checked)}
-                            className="accent-[#C2592B] w-4 h-4"
-                          />
-                          <span>
-                            Milestones ({selectedCopySource.milestones.length})
-                          </span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
-                          <input
-                            type="checkbox"
-                            checked={copyFamily}
-                            onChange={(e) => setCopyFamily(e.target.checked)}
-                            className="accent-[#C2592B] w-4 h-4"
-                          />
-                          <span>
-                            Family ({selectedCopySource.family.length})
-                          </span>
-                        </label>
-                        <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
-                          <input
-                            type="checkbox"
-                            checked={copyTheme}
-                            onChange={(e) => setCopyTheme(e.target.checked)}
-                            className="accent-[#C2592B] w-4 h-4"
-                          />
-                          <span>
-                            Theme ({THEMES[selectedCopySource.theme].name})
-                          </span>
-                        </label>
+                      <div className="space-y-3 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                          <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
+                            <input
+                              type="checkbox"
+                              checked={copySnacks}
+                              onChange={(e) => setCopySnacks(e.target.checked)}
+                              className="accent-[#C2592B] w-4 h-4"
+                            />
+                            <span>
+                              Snacks ({selectedCopySource.snacks.length})
+                            </span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
+                            <input
+                              type="checkbox"
+                              checked={copyBingo}
+                              onChange={(e) => setCopyBingo(e.target.checked)}
+                              className="accent-[#C2592B] w-4 h-4"
+                            />
+                            <span>
+                              Custom Bingo ({selectedCopySource.bingo.items.length})
+                            </span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
+                            <input
+                              type="checkbox"
+                              checked={copyMilestones}
+                              onChange={(e) => setCopyMilestones(e.target.checked)}
+                              className="accent-[#C2592B] w-4 h-4"
+                            />
+                            <span>
+                              Milestones ({selectedCopySource.milestones.length})
+                            </span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
+                            <input
+                              type="checkbox"
+                              checked={copyFamily}
+                              onChange={(e) => setCopyFamily(e.target.checked)}
+                              className="accent-[#C2592B] w-4 h-4"
+                            />
+                            <span>
+                              Family ({selectedCopySource.family.length})
+                            </span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer min-h-[32px]">
+                            <input
+                              type="checkbox"
+                              checked={copyTheme}
+                              onChange={(e) => setCopyTheme(e.target.checked)}
+                              className="accent-[#C2592B] w-4 h-4"
+                            />
+                            <span>
+                              Theme ({THEMES[selectedCopySource.theme].name})
+                            </span>
+                          </label>
+                        </div>
+
+                        <div className="rounded-xl border border-[#DFD5C0] bg-white p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs font-semibold text-[#17253B] flex items-center gap-1.5">
+                              <Tablet className="w-3.5 h-3.5 text-[#C2592B]" />
+                              <span>
+                                Assign to Connected Kid Profiles (
+                                {selectedCopyProfileIds.length}/
+                                {selectedCopySource.deviceProfiles?.length || 0})
+                              </span>
+                            </div>
+                            {(selectedCopySource.deviceProfiles?.length || 0) > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const allIds = (
+                                    selectedCopySource.deviceProfiles || []
+                                  ).map((p) => p.id);
+                                  setSelectedCopyProfileIds(
+                                    selectedCopyProfileIds.length === allIds.length
+                                      ? []
+                                      : allIds
+                                  );
+                                }}
+                                className="text-[11px] font-semibold text-[#C2592B] hover:underline cursor-pointer"
+                              >
+                                {selectedCopyProfileIds.length ===
+                                (selectedCopySource.deviceProfiles?.length || 0)
+                                  ? 'Clear All'
+                                  : 'Select All'}
+                              </button>
+                            )}
+                          </div>
+
+                          {!selectedCopySource.deviceProfiles ||
+                          selectedCopySource.deviceProfiles.length === 0 ? (
+                            <p className="text-[11px] text-[#526075]">
+                              No connected kid profiles were saved on that trip yet.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="flex flex-wrap gap-2">
+                                {selectedCopySource.deviceProfiles.map((prof) => {
+                                  const checked = selectedCopyProfileIds.includes(prof.id);
+                                  const themeName =
+                                    THEMES[prof.theme]?.name || prof.theme;
+                                  return (
+                                    <label
+                                      key={prof.id}
+                                      className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-colors ${
+                                        checked
+                                          ? 'border-[#C2592B] bg-[#FFF8F4] text-[#17253B] font-semibold'
+                                          : 'border-[#DFD5C0] bg-[#F7F3EA] text-[#526075]'
+                                      }`}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() =>
+                                          setSelectedCopyProfileIds((prev) =>
+                                            prev.includes(prof.id)
+                                              ? prev.filter((id) => id !== prof.id)
+                                              : [...prev, prof.id]
+                                          )
+                                        }
+                                        className="accent-[#C2592B] w-4 h-4"
+                                      />
+                                      <span>{prof.name}</span>
+                                      <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-white border border-[#DFD5C0] text-[#526075]">
+                                        {themeName}
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                              <p className="text-[11px] text-[#526075]">
+                                Selected kids keep their trip profile and theme on this new trip with fresh Bingo, Plates &amp; Trivia.
+                              </p>
+                            </>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1006,20 +1146,20 @@ export const AppHub: React.FC<AppHubProps> = ({
                       inputMode="numeric"
                       value={newKidPin}
                       onChange={(e) => setNewKidPin(e.target.value)}
-                      placeholder="For kids to join tablet"
+                      placeholder="For kids to join trip view"
                       className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#DFD5C0] bg-white font-mono-tabular text-base sm:text-sm"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#526075] mb-1">
-                      Parent PIN (4+ chars)
+                      Management PIN (4+ chars)
                     </label>
                     <input
                       type="password"
                       inputMode="numeric"
                       value={newParentPin}
                       onChange={(e) => setNewParentPin(e.target.value)}
-                      placeholder="Locks parent control panel"
+                      placeholder="Locks management view"
                       className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#DFD5C0] bg-white font-mono-tabular text-base sm:text-sm"
                     />
                   </div>
@@ -1252,7 +1392,7 @@ export const AppHub: React.FC<AppHubProps> = ({
                     <span>
                       {creating
                         ? 'Creating Trip...'
-                        : 'Create Trip & Open Parent Panel'}
+                        : 'Create Trip & Open Management'}
                     </span>
                   </button>
                 </div>
@@ -1354,7 +1494,7 @@ export const AppHub: React.FC<AppHubProps> = ({
                         </span>
                       ) : (
                         <span className="text-[#526075]">
-                          Save your roster inside any trip&apos;s Parent Panel to
+                          Save your roster inside any trip&apos;s Management view to
                           auto-fill future trips.
                         </span>
                       )}
@@ -1387,191 +1527,351 @@ export const AppHub: React.FC<AppHubProps> = ({
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 gap-3.5">
-                      {sortedClaimedTrips.map((record) => {
-                        const trip = record.room;
-                        const sortedStops = [...trip.stops].sort(
-                          (a, b) => a.order - b.order
-                        );
-                        const startName = sortedStops[0]?.name || 'Start';
-                        const endName =
-                          sortedStops[sortedStops.length - 1]?.name ||
-                          'Destination';
-                        const th = THEMES[trip.theme];
-                        const uniqueOwners = Array.from(new Set(record.ownerUids));
-                        const currentUid = account.user?.uid;
-                        const otherCoOwnersCount = currentUid
-                          ? uniqueOwners.filter((uid) => uid !== currentUid).length
-                          : Math.max(0, uniqueOwners.length - 1);
-                        const dateLabel = formatTripDateRangeLabel(trip);
-                        const orderedDayDates =
-                          (trip.totalDays || 1) > 1 ? getOrderedDayDates(trip) : [];
+                    <div className="space-y-4">
+                      {(() => {
+                        const renderClaimedTripCard = (
+                          record: (typeof sortedClaimedTrips)[number]
+                        ) => {
+                          const trip = record.room;
+                          const sortedStops = [...trip.stops].sort(
+                            (a, b) => a.order - b.order
+                          );
+                          const startName = sortedStops[0]?.name || 'Start';
+                          const endName =
+                            sortedStops[sortedStops.length - 1]?.name ||
+                            'Destination';
+                          const th = THEMES[trip.theme];
+                          const uniqueOwners = Array.from(new Set(record.ownerUids));
+                          const currentUid = account.user?.uid;
+                          const otherCoOwnersCount = currentUid
+                            ? uniqueOwners.filter((uid) => uid !== currentUid).length
+                            : Math.max(0, uniqueOwners.length - 1);
+                          const dateLabel = formatTripDateRangeLabel(trip);
+                          const orderedDayDates =
+                            (trip.totalDays || 1) > 1 ? getOrderedDayDates(trip) : [];
+                          const endDateIso = getTripEndDateIso(trip);
+                          const isPastDue =
+                            !trip.completed &&
+                            hasTripDatePassed(trip) &&
+                            !dismissedCloseOfferIds[record.tripId];
+
+                          return (
+                            <div
+                              key={record.tripId}
+                              className="rounded-2xl border border-[#DFD5C0] bg-[#F7F3EA] p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                            >
+                              <div className="space-y-1">
+                                <div className="text-xs font-mono-tabular text-[#526075] flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <span className="font-bold text-[#C2592B]">
+                                    Trip {trip.roomCode}
+                                  </span>
+                                  {dateLabel && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#DFD5C0] text-[#17253B] font-sans font-semibold">
+                                      <CalendarDays className="w-3 h-3 text-[#C2592B]" />
+                                      <span>{dateLabel}</span>
+                                    </span>
+                                  )}
+                                  {trip.kidAccessPin && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <KeyRound className="w-3 h-3" />
+                                      Kid PIN {trip.kidAccessPin}
+                                    </span>
+                                  )}
+                                  <span>· {th.name}</span>
+                                  {(trip.totalDays || 1) > 1 && (
+                                    <span>· {trip.totalDays} Days</span>
+                                  )}
+                                  {otherCoOwnersCount > 0 && (
+                                    <span>
+                                      · {otherCoOwnersCount} co-owner
+                                      {otherCoOwnersCount === 1 ? '' : 's'}
+                                    </span>
+                                  )}
+                                  {trip.completed && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold">
+                                      Completed
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="font-display font-bold text-lg sm:text-xl leading-snug">
+                                  {trip.title}
+                                </div>
+                                <div className="text-xs text-[#526075] truncate">
+                                  {startName} → {endName} ({trip.stops.length} stops
+                                  · {trip.snacks.length} snacks ·{' '}
+                                  {trip.bingo.items.length} bingo
+                                  {(trip.deviceProfiles?.length || 0) > 0
+                                    ? ` · ${trip.deviceProfiles!.length} kid profile${trip.deviceProfiles!.length === 1 ? '' : 's'}`
+                                    : ''}
+                                  )
+                                </div>
+                                {orderedDayDates.length > 1 && (
+                                  <div className="flex flex-wrap gap-1.5 pt-1">
+                                    {orderedDayDates.map((entry) => (
+                                      <span
+                                        key={entry.dayNumber}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#DFD5C0] bg-white/80 text-[11px] font-medium text-[#526075]"
+                                      >
+                                        <strong className="text-[#17253B]">Day {entry.dayNumber}:</strong>
+                                        <span>{formatTripDateCompact(entry.date)}</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              {isPastDue && endDateIso && (
+                                <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-950">
+                                  <div className="flex items-start sm:items-center gap-2">
+                                    <CheckCircle2 className="w-4 h-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+                                    <span>
+                                      This trip&apos;s date ({formatTripDateShort(endDateIso)}) has passed. Close it to mark it completed and move it to Completed Trips?
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      disabled={!isOnline || closingTripId === record.tripId}
+                                      onClick={() => {
+                                        setCloseTripError(null);
+                                        setClosingTripId(record.tripId);
+                                        void account
+                                          .closeTrip(record)
+                                          .then(() => listOfflineBundles().then(onRefreshOfflineTrips))
+                                          .catch((err) => {
+                                            setCloseTripError(
+                                              formatFirestoreErrorForUser(
+                                                err,
+                                                'Could not close that trip.'
+                                              )
+                                            );
+                                          })
+                                          .finally(() => setClosingTripId(null));
+                                      }}
+                                      className="min-h-[38px] px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      <span>
+                                        {closingTripId === record.tripId
+                                          ? 'Closing...'
+                                          : 'Close Trip'}
+                                      </span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDismissedCloseOfferIds((prev) => ({
+                                          ...prev,
+                                          [record.tripId]: true,
+                                        }))
+                                      }
+                                      className="min-h-[38px] px-2.5 rounded-lg border border-amber-300 bg-white text-amber-900 text-xs font-semibold cursor-pointer hover:bg-amber-100/60"
+                                    >
+                                      Keep Active
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onJoinRoom(
+                                      {
+                                        tripId: record.tripId,
+                                        roomCode: trip.roomCode,
+                                        kidPin: trip.kidAccessPin,
+                                      },
+                                      'tablet'
+                                    )
+                                  }
+                                  className="min-h-[44px] px-3.5 rounded-xl bg-[#17253B] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <Tablet className="w-4 h-4 shrink-0" />
+                                  <span>Trip View</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onJoinRoom(
+                                      {
+                                        tripId: record.tripId,
+                                        roomCode: trip.roomCode,
+                                        kidPin: trip.kidAccessPin,
+                                      },
+                                      'parent'
+                                    )
+                                  }
+                                  className="min-h-[44px] px-3.5 rounded-xl bg-[#C2592B] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <Shield className="w-4 h-4 shrink-0" />
+                                  <span>Management</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    startCopyNewTripFrom(`cloud:${record.tripId}`)
+                                  }
+                                  className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#FFFDF8]"
+                                >
+                                  <Copy className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Copy to New</span>
+                                </button>
+                                <div className="flex items-center gap-1.5 sm:ml-auto justify-end">
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      pdfBusyRoom === `cloud:${record.tripId}`
+                                    }
+                                    onClick={() => {
+                                      setPdfBusyRoom(`cloud:${record.tripId}`);
+                                      void (async () => {
+                                        let latestRoom = trip;
+                                        if (isOnline) {
+                                          try {
+                                            const fresh = await fetchTripById(record.tripId);
+                                            latestRoom = fresh.room;
+                                            const existingOffline = await getOfflineBundle(latestRoom.roomCode);
+                                            if (existingOffline) {
+                                              const saved = await saveOfflineBundle(latestRoom);
+                                              onRefreshOfflineTrips(
+                                                offlineTrips.map((b) =>
+                                                  b.roomCode === saved.roomCode ? saved : b
+                                                )
+                                              );
+                                            }
+                                          } catch {
+                                            // Fall back to already-loaded record if offline or unreachable
+                                          }
+                                        }
+                                        await exportTripToPdf(latestRoom);
+                                      })().finally(() => setPdfBusyRoom(null));
+                                    }}
+                                    title="Export Printable Kid PDF"
+                                    className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <Printer className="w-4 h-4" />
+                                    <span className="sm:hidden">PDF</span>
+                                  </button>
+                                  {otherCoOwnersCount > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void account.unclaimTrip(record)}
+                                      title="Remove from my list (keep for other co-parents)"
+                                      className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#526075] text-xs font-semibold cursor-pointer"
+                                    >
+                                      Unclaim
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => account.requestDeleteTrip(record)}
+                                    aria-label={`Delete ${trip.title} from cloud`}
+                                    className="min-h-[44px] min-w-[44px] rounded-xl border border-[#DFD5C0] bg-white text-rose-600 flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        };
 
                         return (
-                          <div
-                            key={record.tripId}
-                            className="rounded-2xl border border-[#DFD5C0] bg-[#F7F3EA] p-4 sm:p-5 flex flex-col justify-between gap-3.5"
-                          >
-                            <div className="space-y-1">
-                              <div className="text-xs font-mono-tabular text-[#526075] flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <span className="font-bold text-[#C2592B]">
-                                  Trip {trip.roomCode}
+                          <>
+                            {/* Active Trips Collapsible Section */}
+                            <div className="rounded-2xl border border-[#DFD5C0] bg-white/70 overflow-hidden">
+                              <button
+                                type="button"
+                                aria-expanded={activeSectionOpen}
+                                onClick={() => setActiveSectionOpen((prev) => !prev)}
+                                className="w-full min-h-[46px] px-4 py-2.5 flex items-center justify-between gap-3 text-left bg-[#F7F3EA]/70 hover:bg-[#F7F3EA] transition-colors cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2">
+                                  {activeSectionOpen ? (
+                                    <ChevronDown className="w-4 h-4 text-[#C2592B] shrink-0" />
+                                  ) : (
+                                    <ChevronRight className="w-4 h-4 text-[#C2592B] shrink-0" />
+                                  )}
+                                  <span className="font-display font-bold text-sm sm:text-base text-[#17253B]">
+                                    Active Trips
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full bg-white border border-[#DFD5C0] text-xs font-mono-tabular font-bold text-[#C2592B]">
+                                    {activeClaimedTrips.length}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-semibold text-[#526075]">
+                                  {activeSectionOpen ? 'Hide' : 'Show'}
                                 </span>
-                                {dateLabel && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-[#DFD5C0] text-[#17253B] font-sans font-semibold">
-                                    <CalendarDays className="w-3 h-3 text-[#C2592B]" />
-                                    <span>{dateLabel}</span>
-                                  </span>
-                                )}
-                                {trip.kidAccessPin && (
-                                  <span className="inline-flex items-center gap-1">
-                                    <KeyRound className="w-3 h-3" />
-                                    Kid PIN {trip.kidAccessPin}
-                                  </span>
-                                )}
-                                <span>· {th.name}</span>
-                                {(trip.totalDays || 1) > 1 && (
-                                  <span>· {trip.totalDays} Days</span>
-                                )}
-                                {otherCoOwnersCount > 0 && (
-                                  <span>
-                                    · {otherCoOwnersCount} co-owner
-                                    {otherCoOwnersCount === 1 ? '' : 's'}
-                                  </span>
-                                )}
-                                {trip.completed && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold">
-                                    Completed
-                                  </span>
-                                )}
-                              </div>
-                              <div className="font-display font-bold text-lg sm:text-xl leading-snug">
-                                {trip.title}
-                              </div>
-                              <div className="text-xs text-[#526075] truncate">
-                                {startName} → {endName} ({trip.stops.length} stops
-                                · {trip.snacks.length} snacks ·{' '}
-                                {trip.bingo.items.length} bingo)
-                              </div>
-                              {orderedDayDates.length > 1 && (
-                                <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {orderedDayDates.map((entry) => (
-                                    <span
-                                      key={entry.dayNumber}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#DFD5C0] bg-white/80 text-[11px] font-medium text-[#526075]"
-                                    >
-                                      <strong className="text-[#17253B]">Day {entry.dayNumber}:</strong>
-                                      <span>{formatTripDateCompact(entry.date)}</span>
-                                    </span>
-                                  ))}
+                              </button>
+
+                              {activeSectionOpen && (
+                                <div className="p-3 sm:p-4 space-y-3">
+                                  {closeTripError && (
+                                    <div className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 flex items-center justify-between gap-2">
+                                      <span>{closeTripError}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setCloseTripError(null)}
+                                        className="underline cursor-pointer shrink-0"
+                                      >
+                                        Dismiss
+                                      </button>
+                                    </div>
+                                  )}
+                                  {activeClaimedTrips.length === 0 ? (
+                                    <div className="rounded-xl border border-dashed border-[#DFD5C0] bg-[#F7F3EA]/60 p-4 text-center text-xs text-[#526075]">
+                                      No active trips right now. Start a new trip above or expand Completed Trips below.
+                                    </div>
+                                  ) : (
+                                    <div className="grid grid-cols-1 gap-3.5">
+                                      {activeClaimedTrips.map(renderClaimedTripCard)}
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </div>
 
-                            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onJoinRoom(
-                                    {
-                                      tripId: record.tripId,
-                                      roomCode: trip.roomCode,
-                                      kidPin: trip.kidAccessPin,
-                                    },
-                                    'tablet'
-                                  )
-                                }
-                                className="min-h-[44px] px-3.5 rounded-xl bg-[#17253B] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                              >
-                                <Tablet className="w-4 h-4 shrink-0" />
-                                <span>Open Tablet</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onJoinRoom(
-                                    {
-                                      tripId: record.tripId,
-                                      roomCode: trip.roomCode,
-                                      kidPin: trip.kidAccessPin,
-                                    },
-                                    'parent'
-                                  )
-                                }
-                                className="min-h-[44px] px-3.5 rounded-xl bg-[#C2592B] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                              >
-                                <Shield className="w-4 h-4 shrink-0" />
-                                <span>Parent Panel</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  startCopyNewTripFrom(`cloud:${record.tripId}`)
-                                }
-                                className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#FFFDF8]"
-                              >
-                                <Copy className="w-3.5 h-3.5 shrink-0" />
-                                <span>Copy to New</span>
-                              </button>
-                              <div className="flex items-center gap-1.5 sm:ml-auto justify-end">
+                            {/* Completed Trips Collapsible Section */}
+                            {completedClaimedTrips.length > 0 && (
+                              <div className="rounded-2xl border border-[#DFD5C0] bg-white/70 overflow-hidden">
                                 <button
                                   type="button"
-                                  disabled={
-                                    pdfBusyRoom === `cloud:${record.tripId}`
+                                  aria-expanded={isCompletedSectionOpen}
+                                  onClick={() =>
+                                    setCompletedSectionOpen(!isCompletedSectionOpen)
                                   }
-                                  onClick={() => {
-                                    setPdfBusyRoom(`cloud:${record.tripId}`);
-                                    void (async () => {
-                                      let latestRoom = trip;
-                                      if (isOnline) {
-                                        try {
-                                          const fresh = await fetchTripById(record.tripId);
-                                          latestRoom = fresh.room;
-                                          const existingOffline = await getOfflineBundle(latestRoom.roomCode);
-                                          if (existingOffline) {
-                                            const saved = await saveOfflineBundle(latestRoom);
-                                            onRefreshOfflineTrips(
-                                              offlineTrips.map((b) =>
-                                                b.roomCode === saved.roomCode ? saved : b
-                                              )
-                                            );
-                                          }
-                                        } catch {
-                                          // Fall back to already-loaded record if offline or unreachable
-                                        }
-                                      }
-                                      await exportTripToPdf(latestRoom);
-                                    })().finally(() => setPdfBusyRoom(null));
-                                  }}
-                                  title="Export Printable Kid PDF"
-                                  className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  className="w-full min-h-[46px] px-4 py-2.5 flex items-center justify-between gap-3 text-left bg-[#F7F3EA]/70 hover:bg-[#F7F3EA] transition-colors cursor-pointer"
                                 >
-                                  <Printer className="w-4 h-4" />
-                                  <span className="sm:hidden">PDF</span>
+                                  <div className="flex items-center gap-2">
+                                    {isCompletedSectionOpen ? (
+                                      <ChevronDown className="w-4 h-4 text-emerald-700 shrink-0" />
+                                    ) : (
+                                      <ChevronRight className="w-4 h-4 text-emerald-700 shrink-0" />
+                                    )}
+                                    <span className="font-display font-bold text-sm sm:text-base text-[#17253B]">
+                                      Completed Trips
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-xs font-mono-tabular font-bold text-emerald-800">
+                                      {completedClaimedTrips.length}
+                                    </span>
+                                  </div>
+                                  <span className="text-[11px] font-semibold text-[#526075]">
+                                    {isCompletedSectionOpen ? 'Hide' : 'Show'}
+                                  </span>
                                 </button>
-                                {otherCoOwnersCount > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void account.unclaimTrip(record)}
-                                    title="Remove from my list (keep for other co-parents)"
-                                    className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#526075] text-xs font-semibold cursor-pointer"
-                                  >
-                                    Unclaim
-                                  </button>
+
+                                {isCompletedSectionOpen && (
+                                  <div className="p-3 sm:p-4 grid grid-cols-1 gap-3.5">
+                                    {completedClaimedTrips.map(renderClaimedTripCard)}
+                                  </div>
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={() => account.requestDeleteTrip(record)}
-                                  aria-label={`Delete ${trip.title} from cloud`}
-                                  className="min-h-[44px] min-w-[44px] rounded-xl border border-[#DFD5C0] bg-white text-rose-600 flex items-center justify-center cursor-pointer"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
                               </div>
-                            </div>
-                          </div>
+                            )}
+                          </>
                         );
-                      })}
+                      })()}
                     </div>
                   )}
                 </div>
@@ -1674,7 +1974,7 @@ export const AppHub: React.FC<AppHubProps> = ({
                             className="flex-1 sm:flex-initial min-h-[44px] px-3.5 rounded-xl bg-[#17253B] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-95"
                           >
                             <Tablet className="w-3.5 h-3.5 shrink-0" />
-                            <span>Tablet</span>
+                            <span>Trip</span>
                           </button>
                           <button
                             type="button"
@@ -1682,7 +1982,7 @@ export const AppHub: React.FC<AppHubProps> = ({
                             className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#FFFDF8]"
                           >
                             <Shield className="w-3.5 h-3.5 text-[#C2592B] shrink-0" />
-                            <span>Parent</span>
+                            <span>Management</span>
                           </button>
                           <button
                             type="button"
@@ -1926,7 +2226,7 @@ export const AppHub: React.FC<AppHubProps> = ({
                     className="min-h-[44px] px-3 rounded-xl bg-[#17253B] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     <Tablet className="w-4 h-4 shrink-0" />
-                    <span>{joiningMode === 'tablet' ? '...' : 'Tablet'}</span>
+                    <span>{joiningMode === 'tablet' ? '...' : 'Trip'}</span>
                   </button>
                   <button
                     type="button"
@@ -1935,7 +2235,7 @@ export const AppHub: React.FC<AppHubProps> = ({
                     className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     <Shield className="w-4 h-4 text-[#C2592B] shrink-0" />
-                    <span>{joiningMode === 'parent' ? '...' : 'Parent'}</span>
+                    <span>{joiningMode === 'parent' ? '...' : 'Management'}</span>
                   </button>
                 </div>
                 {joinError && (

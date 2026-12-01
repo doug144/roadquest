@@ -246,3 +246,90 @@ export function compareTripsByDate(
     new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
   );
 }
+
+function addDaysToIsoDate(isoDate: string, daysOffset: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + daysOffset);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export function getTripEndDateIso(trip: {
+  tripDate?: string;
+  dayDates?: Record<string, string>;
+  totalDays?: number;
+}): string | undefined {
+  const maxDays = Math.max(1, Math.min(30, Math.round(Number(trip.totalDays) || 1)));
+  if (maxDays <= 1) {
+    return getPrimaryTripDate(trip);
+  }
+
+  const ordered = getOrderedDayDates(trip);
+  if (ordered.length === 0) return undefined;
+
+  const latestConfigured = ordered.map((o) => o.date).sort()[ordered.length - 1];
+  const lastDayEntry = ordered[ordered.length - 1];
+  if (lastDayEntry.dayNumber < maxDays) {
+    const extrapolatedEnd = addDaysToIsoDate(
+      lastDayEntry.date,
+      maxDays - lastDayEntry.dayNumber
+    );
+    return extrapolatedEnd > latestConfigured ? extrapolatedEnd : latestConfigured;
+  }
+  return latestConfigured;
+}
+
+export function hasTripDatePassed(
+  trip: {
+    tripDate?: string;
+    dayDates?: Record<string, string>;
+    totalDays?: number;
+    completed?: boolean;
+  },
+  todayIso: string = getTodayIsoDate()
+): boolean {
+  if (trip.completed) return false;
+  const endIso = getTripEndDateIso(trip);
+  return Boolean(endIso && endIso < todayIso);
+}
+
+export function getMatchingTripDayForDate(
+  trip: {
+    tripDate?: string;
+    dayDates?: Record<string, string>;
+    totalDays?: number;
+  },
+  targetIso: string = getTodayIsoDate()
+): number | null {
+  if (!isValidIsoDate(targetIso)) return null;
+  const maxDays = Math.max(1, Math.min(30, Math.round(Number(trip.totalDays) || 1)));
+
+  for (let d = 1; d <= maxDays; d++) {
+    if (getDayDate(trip, d) === targetIso) {
+      return d;
+    }
+  }
+
+  if (maxDays > 1) {
+    const ordered = getOrderedDayDates(trip);
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const anchor = ordered[i];
+      if (targetIso >= anchor.date) {
+        const diffDays = Math.round(
+          (parseLocalDate(targetIso).getTime() - parseLocalDate(anchor.date).getTime()) /
+            86400000
+        );
+        const inferredDay = anchor.dayNumber + diffDays;
+        if (inferredDay >= 1 && inferredDay <= maxDays && !getDayDate(trip, inferredDay)) {
+          return inferredDay;
+        }
+        break;
+      }
+    }
+  }
+
+  return null;
+}
+

@@ -288,7 +288,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         className="flex-1 sm:flex-initial min-h-[44px] px-3.5 rounded-xl bg-[#17253B] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:opacity-95"
                       >
                         <Tablet className="w-3.5 h-3.5 shrink-0" />
-                        <span>Tablet</span>
+                        <span>Trip</span>
                       </button>
                       <button
                         type="button"
@@ -296,7 +296,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         className="min-h-[44px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#FFFDF8]"
                       >
                         <Shield className="w-3.5 h-3.5 text-[#C2592B] shrink-0" />
-                        <span>Parent</span>
+                        <span>Management</span>
                       </button>
                       <button
                         type="button"
@@ -324,9 +324,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="lg:col-span-7 flex flex-col justify-between rounded-3xl border border-[#DFD5C0] bg-[#FFFDF8] p-5 sm:p-8 shadow-sm">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#C2592B]">
-                <span>Backseat Tablet Display</span>
+                <span>Live Trip View</span>
                 <span aria-hidden="true">·</span>
-                <span>Parent Phone Panel</span>
+                <span>Management View</span>
                 <span aria-hidden="true">·</span>
                 <span>Offline Ready</span>
               </div>
@@ -460,7 +460,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="min-h-[48px] px-3 rounded-xl bg-[#17253B] text-white text-sm font-semibold flex items-center justify-center gap-1.5 hover:opacity-95 cursor-pointer whitespace-nowrap disabled:opacity-60"
                   >
                     <Tablet className="w-4 h-4 shrink-0" />
-                    <span>{joiningMode === 'tablet' ? 'Opening...' : 'Tablet'}</span>
+                    <span>{joiningMode === 'tablet' ? 'Opening...' : 'Trip'}</span>
                   </button>
                   <button
                     type="button"
@@ -469,7 +469,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="min-h-[48px] px-3 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] hover:bg-[#F7F3EA] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-60"
                   >
                     <Shield className="w-4 h-4 text-[#C2592B] shrink-0" />
-                    <span>{joiningMode === 'parent' ? 'Opening...' : 'Parent'}</span>
+                    <span>{joiningMode === 'parent' ? 'Opening...' : 'Management'}</span>
                   </button>
                 </div>
               </div>
@@ -526,7 +526,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </strong>
                 </span>
                 <span>
-                  Parent PIN:{' '}
+                  Management PIN:{' '}
                   <strong className="font-mono-tabular text-[#17253B]">
                     {SAMPLE_DINO_PARENT_PIN}
                   </strong>
@@ -550,7 +550,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="w-full min-h-[48px] px-4 rounded-xl bg-[#17253B] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer hover:opacity-95"
               >
                 <Tablet className="w-4 h-4 shrink-0" />
-                <span>Sample Tablet</span>
+                <span>Sample Trip</span>
               </button>
               <button
                 type="button"
@@ -566,7 +566,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="w-full min-h-[48px] px-4 rounded-xl border border-[#DFD5C0] bg-white text-[#17253B] text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer hover:bg-[#F7F3EA]"
               >
                 <Shield className="w-4 h-4 text-[#C2592B] shrink-0" />
-                <span>Sample Parent</span>
+                <span>Sample Management</span>
               </button>
             </div>
           </div>
@@ -588,7 +588,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="font-mono-tabular text-xs font-bold text-[#C2592B]">
-                    01. Backseat Tablet Display
+                    01. Live Trip View Display
                   </div>
                   <h3 className="font-display text-xl font-bold mt-1">
                     &ldquo;Are we there yet?&rdquo; answered visually at a glance.
@@ -598,7 +598,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     jeep, or a custom family photo—move along the route with live
                     stop ETAs, day-by-day map filters on multi-day trips, spin-the-wheel
                     Car DJ turns, Picture Bingo, and US License Plate Hunt. Screen
-                    Wake Lock keeps the tablet lit while riding.
+                    Wake Lock keeps the screen lit while riding.
                   </p>
                 </div>
                 <Tablet className="w-8 h-8 text-[#C2592B] shrink-0 hidden sm:block" />
@@ -616,10 +616,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="rounded-3xl border border-[#DFD5C0] bg-[#FFFDF8] p-5 sm:p-7 flex flex-col justify-between gap-4">
               <div>
                 <div className="font-mono-tabular text-xs font-bold text-[#C2592B]">
-                  02. Front-Seat Phone Control
+                  02. Front-Seat Management View
                 </div>
                 <h3 className="font-display text-xl font-bold mt-1">
-                  Co-pilot tools behind a Parent PIN.
+                  Co-pilot tools behind a Management PIN.
                 </h3>
                 <p className="text-sm text-[#526075] mt-2 leading-relaxed">
                   Add stops, launch all-stop turn-by-turn directions in Google Maps,
@@ -639,7 +639,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <section id="themes" className="space-y-5">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold">
-              Seven Switchable Tablet Themes
+              Seven Switchable Trip Themes
             </h2>
             <p className="text-sm text-[#526075] mt-1">
               Kids can switch worlds anytime from the backseat without losing route progress.

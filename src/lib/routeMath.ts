@@ -122,11 +122,24 @@ export function getStopDurationMinutes(
   return index === 0 || index === totalStops - 1 ? 0 : 15;
 }
 
+export function isOvernightStop(
+  sortedStops: WaypointStop[],
+  index: number,
+  totalDays: number
+): boolean {
+  if (totalDays <= 1 || sortedStops.length < 2) return false;
+  if (index <= 0 || index >= sortedStops.length - 1) return false;
+  const currentDay = Math.max(1, Number(sortedStops[index]?.dayNumber) || 1);
+  const nextDay = Math.max(1, Number(sortedStops[index + 1]?.dayNumber) || 1);
+  return nextDay > currentDay;
+}
+
 export interface StopComputedDetail {
   stop: WaypointStop;
   cumulativeMeters: number;
   cumulativeDurationSeconds: number;
   stopDurationMinutes: number;
+  isOvernight: boolean;
   stopProgressRatio: number;
   etaDate: Date;
   isPassed: boolean;
@@ -390,8 +403,12 @@ export function computeTripStats(room: TripRoom, nowMs = Date.now()): ComputedTr
   const metersTraveled = totalMeters * ratio;
   const metersRemaining = Math.max(0, totalMeters - metersTraveled);
 
+  const totalDays = Math.max(1, Math.min(30, Math.round(Number(room.totalDays) || 1)));
+  const isOvernightFlags = sortedStops.map((_stop, idx) =>
+    isOvernightStop(sortedStops, idx, totalDays)
+  );
   const stopDwellMinutesArr = sortedStops.map((stop, idx) =>
-    getStopDurationMinutes(stop, idx, sortedStops.length)
+    isOvernightFlags[idx] ? 0 : getStopDurationMinutes(stop, idx, sortedStops.length)
   );
   const stopDwellSecondsArr = stopDwellMinutesArr.map((m) => m * 60);
 
@@ -436,6 +453,7 @@ export function computeTripStats(room: TripRoom, nowMs = Date.now()): ComputedTr
       cumulativeMeters: cumMeters,
       cumulativeDurationSeconds: cumSeconds,
       stopDurationMinutes: stopDwellMinutesArr[idx],
+      isOvernight: isOvernightFlags[idx],
       stopProgressRatio,
       etaDate: new Date(nowMs + remainingStopSeconds * 1000),
       isPassed,
@@ -465,7 +483,6 @@ export function computeTripStats(room: TripRoom, nowMs = Date.now()): ComputedTr
     stopDetails[stopDetails.length - 1];
 
   // Compute per-day stats for multi-day trips
-  const totalDays = Math.max(1, Math.min(30, Math.round(Number(room.totalDays) || 1)));
   const dayStats: Record<number, DayRouteStats> = {};
 
   for (let d = 1; d <= totalDays; d++) {
@@ -660,9 +677,15 @@ export function buildGoogleMapsDirectionsUrl(stops: WaypointStop[]): string {
   if (sorted.length < 2) {
     const single = sorted[0];
     if (!single) return 'https://www.google.com/maps';
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      `${single.lat},${single.lng}`
-    )}`;
+    const singleParams = new URLSearchParams({
+      api: '1',
+      destination: `${single.lat},${single.lng}`,
+      travelmode: 'driving',
+    });
+    if (single.placeId) {
+      singleParams.set('destination_place_id', single.placeId);
+    }
+    return `https://www.google.com/maps/dir/?${singleParams.toString()}`;
   }
 
   const origin = sorted[0];

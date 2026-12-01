@@ -22,6 +22,7 @@ import {
   Gift,
   KeyRound,
   Lock,
+  Moon,
   Navigation,
   Pause,
   Play,
@@ -80,6 +81,7 @@ import {
   formatTripDateCompact,
   formatTripDateRangeLabel,
   getDayDate,
+  getMatchingTripDayForDate,
   getTodayIsoDate,
   resolveNormalizedDates,
   sanitizeDayDates,
@@ -489,6 +491,8 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
   const [importError, setImportError] = useState<string | null>(null);
   const [copySourceTripId, setCopySourceTripId] = useState('');
   const [copyPlatesSourceTripId, setCopyPlatesSourceTripId] = useState('');
+  const [assignProfilesTripId, setAssignProfilesTripId] = useState('');
+  const [assignProfileIds, setAssignProfileIds] = useState<string[]>([]);
   const [claimingTrip, setClaimingTrip] = useState(false);
   const [claimPromptError, setClaimPromptError] = useState<string | null>(null);
   const [dismissedClaimForKey, setDismissedClaimForKey] = useState<string | null>(null);
@@ -754,7 +758,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-sm ${accentBtnCls}`}
                   >
                     <Lock className="w-3 h-3" />
-                    <span>Parent Login</span>
+                    <span>Management Login</span>
                   </span>
                   <ThemeMascotCluster theme={room.theme} className="h-7 drop-shadow" />
                 </div>
@@ -765,7 +769,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${accentBtnCls}`}
                 >
                   <Lock className="w-3 h-3" />
-                  <span>Parent Login</span>
+                  <span>Management Login</span>
                 </span>
                 <span className={`text-xs font-mono-tabular font-semibold ${t.textSecondary}`}>
                   {t.name}
@@ -784,11 +788,11 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                   Trip {room.roomCode} · {t.name}
                 </div>
                 <h1 className="font-display text-xl sm:text-2xl font-bold truncate">
-                  {room.title || 'Parent Control Panel'}
+                  {room.title || 'Management View'}
                 </h1>
                 <div className={`text-xs font-semibold ${t.accentText} flex items-center gap-1 mt-0.5`}>
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span>Parent Control Panel</span>
+                  <span>Management View</span>
                 </div>
               </div>
             </div>
@@ -796,7 +800,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
 
           <div className="p-6 sm:p-8 space-y-5">
             <p className={`text-sm ${t.textSecondary} leading-relaxed`}>
-              Enter your Parent PIN or password to edit stops, family names, milestones, mystery snacks, and live GPS tracking.
+              Enter your Management PIN or password to edit stops, family names, milestones, mystery snacks, and live GPS tracking.
             </p>
 
           {room.completed && (
@@ -823,7 +827,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
           <form onSubmit={handlePinSubmit} className="space-y-4">
             <div>
               <label className={`block text-xs font-semibold ${t.textSecondary} mb-1.5`}>
-                Parent PIN / Password
+                Management PIN / Password
               </label>
               <input
                 type="password"
@@ -847,7 +851,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
               disabled={authLoading}
               className={`w-full min-h-[48px] rounded-xl ${accentBtnCls} font-bold text-sm transition-opacity cursor-pointer disabled:opacity-60`}
             >
-              {authLoading ? 'Verifying...' : 'Unlock Parent Controls'}
+              {authLoading ? 'Verifying...' : 'Unlock Management View'}
             </button>
           </form>
 
@@ -901,7 +905,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
               className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold ${t.textPrimary} hover:opacity-80 flex items-center gap-1.5 cursor-pointer`}
             >
               <Tablet className={`w-4 h-4 ${t.accentText}`} />
-              <span>Open Tablet View</span>
+              <span>Open Trip View</span>
             </button>
             <button
               type="button"
@@ -1313,8 +1317,8 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
       setShareCopied(true);
       showNotice(
         targetAudience === 'tablet'
-          ? 'Kid tablet link copied to clipboard!'
-          : 'Parent link copied to clipboard!'
+          ? 'Trip view link copied to clipboard!'
+          : 'Management link copied to clipboard!'
       );
       window.setTimeout(() => setShareCopied(false), 2500);
     } catch {
@@ -1345,12 +1349,12 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
       await navigator.share({
         title:
           audience === 'tablet'
-            ? `${room.title} — RoadQuest Kid Tablet View`
-            : `${room.title} — RoadQuest Parent Access`,
+            ? `${room.title} — RoadQuest Trip View`
+            : `${room.title} — RoadQuest Management View`,
         text:
           audience === 'tablet'
-            ? `Open "${room.title}" (Trip ${room.roomCode}) in RoadQuest Kid Tablet View:`
-            : `Open "${room.title}" (Trip ${room.roomCode}) in RoadQuest Parent Control Panel:`,
+            ? `Open "${room.title}" (Trip ${room.roomCode}) in RoadQuest Trip View:`
+            : `Open "${room.title}" (Trip ${room.roomCode}) in RoadQuest Management View:`,
         url: targetUrl,
       });
     } catch (err) {
@@ -1392,7 +1396,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
             <div className="min-w-0">
               <div className={`text-[11px] sm:text-xs font-mono-tabular ${t.textSecondary} flex items-center gap-2 truncate`}>
                 <span>
-                  Parent · {room.roomCode}
+                  Management · {room.roomCode}
                   {(() => {
                     const label = formatTripDateRangeLabel(room);
                     return label ? ` · ${label}` : '';
@@ -1451,8 +1455,8 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
             <button
               type="button"
               onClick={() => openShareModal('parent')}
-              title="Share trip link with another parent or kids"
-              aria-label="Share trip link with another parent or kids"
+              title="Share trip or management link"
+              aria-label="Share trip or management link"
               className={`min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl ${secondaryBtnCls} text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap`}
             >
               <Share2 className={`w-4 h-4 ${t.accentText} shrink-0`} />
@@ -1464,14 +1468,14 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
               className={`min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl ${accentBtnCls} text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap`}
             >
               <Tablet className="w-4 h-4 shrink-0" />
-              <span className="hidden xs:inline sm:inline">Tablet</span>
+              <span className="hidden xs:inline sm:inline">Trip</span>
               <span className="hidden md:inline">View</span>
             </button>
             <button
               type="button"
               onClick={onLockPanel}
-              title="Lock Parent Control Panel"
-              aria-label="Lock Parent Control Panel"
+              title="Lock Management View"
+              aria-label="Lock Management View"
               className={`min-h-[44px] min-w-[44px] rounded-xl ${secondaryBtnCls} flex items-center justify-center cursor-pointer`}
             >
               <Lock className="w-4 h-4" />
@@ -1547,7 +1551,6 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
         {/* TAB 1: ROUTE & LIVE GPS / PREVIEW */}
         {activeTab === 'route' && (() => {
           const sortedAllStops = [...room.stops].sort((a, b) => a.order - b.order);
-          const allStopsNavUrl = buildGoogleMapsDirectionsUrl(sortedAllStops);
 
           const routeContent = (
             <div className="space-y-6">
@@ -1714,18 +1717,57 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                 {/* External Navigation App Launcher + Multi-Day Quick Controls */}
                 <div className={`flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t ${t.borderColor}`}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href={allStopsNavUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[42px] px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs"
-                    >
-                      <Navigation className="w-3.5 h-3.5" />
-                      <span>
-                        Navigate {totalDays > 1 ? 'All Stops' : 'Route'} in Maps
-                      </span>
-                      <ExternalLink className="w-3.5 h-3.5 opacity-85" />
-                    </a>
+                    {totalDays <= 1 ? (
+                      <a
+                        href={buildGoogleMapsDirectionsUrl(sortedAllStops)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[42px] px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs"
+                      >
+                        <Navigation className="w-3.5 h-3.5" />
+                        <span>Navigate Route in Maps</span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-85" />
+                      </a>
+                    ) : (
+                      (() => {
+                        const todayMatchingDay = getMatchingTripDayForDate(room);
+                        const highlightedNavDay = todayMatchingDay ?? currentDay;
+                        return Array.from({ length: totalDays }, (_, i) => i + 1).map((dayNum) => {
+                          const dayStops = sortedAllStops.filter(
+                            (s) => (s.dayNumber || 1) === dayNum
+                          );
+                          if (dayStops.length === 0) return null;
+                          const dayDate = getDayDate(room, dayNum);
+                          const isHighlighted = dayNum === highlightedNavDay;
+                          const isToday = dayNum === todayMatchingDay;
+                          return (
+                            <a
+                              key={dayNum}
+                              href={buildGoogleMapsDirectionsUrl(dayStops)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={
+                                isHighlighted
+                                  ? 'min-h-[42px] px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs'
+                                  : `min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-2 ${
+                                      t.isDark
+                                        ? 'border-sky-400/35 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100'
+                                        : 'border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-900'
+                                    }`
+                              }
+                            >
+                              <Navigation className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                Navigate Day {dayNum}
+                                {dayDate ? ` · ${formatTripDateCompact(dayDate)}` : ''}
+                                {isToday ? ' (Today)' : ''}
+                              </span>
+                              <ExternalLink className="w-3.5 h-3.5 opacity-85 shrink-0" />
+                            </a>
+                          );
+                        });
+                      })()
+                    )}
 
                     {apiKey && isOnline && (
                       <button
@@ -1741,41 +1783,6 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                         <span>Refresh ETAs</span>
                       </button>
                     )}
-
-                    {totalDays > 1 &&
-                      Array.from({ length: totalDays }, (_, i) => i + 1).map((dayNum) => {
-                        const firstIdx = sortedAllStops.findIndex(
-                          (s) => (s.dayNumber || 1) === dayNum
-                        );
-                        if (firstIdx === -1) return null;
-                        const dayStops = sortedAllStops.filter(
-                          (s) => (s.dayNumber || 1) === dayNum
-                        );
-                        const navDayStops =
-                          firstIdx > 0
-                            ? [sortedAllStops[firstIdx - 1], ...dayStops]
-                            : dayStops;
-                        const dayDate = getDayDate(room, dayNum);
-                        return (
-                          <a
-                            key={dayNum}
-                            href={buildGoogleMapsDirectionsUrl(navDayStops)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
-                              t.isDark
-                                ? 'border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200'
-                                : 'border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900'
-                            }`}
-                          >
-                            <span>
-                              Nav Day {dayNum}
-                              {dayDate ? ` · ${formatTripDateCompact(dayDate)}` : ''}
-                            </span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        );
-                      })}
                   </div>
 
                   {/* Multi-Day Trip Length, Date & Active Day Control */}
@@ -1842,33 +1849,52 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                       </label>
                     )}
 
-                    {totalDays > 1 && (
-                      <label className={`inline-flex items-center gap-1.5 text-xs font-semibold ${t.textSecondary}`}>
-                        <span>Active Day:</span>
-                        <select
-                          value={currentDay}
-                          onChange={(e) => {
-                            const nextActive = Number(e.target.value) || 1;
-                            void runUpdateRoom(
-                              { currentDay: nextActive },
-                              `Switched active day to Day ${nextActive}`
-                            );
-                          }}
-                          className={`min-h-[38px] px-2.5 rounded-lg border ${t.borderColor} ${t.surfaceMutedBg} ${t.accentText} text-xs font-bold focus:outline-none focus:ring-2 ${t.accentRing}`}
-                        >
-                          {Array.from({ length: totalDays }, (_, idx) => idx + 1).map(
-                            (d) => {
-                              const dt = getDayDate(room, d);
-                              return (
-                                <option key={d} value={d}>
-                                  Day {d}{dt ? ` · ${formatTripDateCompact(dt)}` : ''}
-                                </option>
-                              );
-                            }
+                    {totalDays > 1 && (() => {
+                      const todayMatchingDay = getMatchingTripDayForDate(room);
+                      return (
+                        <>
+                          <label className={`inline-flex items-center gap-1.5 text-xs font-semibold ${t.textSecondary}`}>
+                            <span>Active Day:</span>
+                            <select
+                              value={currentDay}
+                              onChange={(e) => {
+                                const nextActive = Number(e.target.value) || 1;
+                                void runUpdateRoom(
+                                  { currentDay: nextActive },
+                                  `Switched active day to Day ${nextActive}`
+                                );
+                              }}
+                              className={`min-h-[38px] px-2.5 rounded-lg border ${t.borderColor} ${t.surfaceMutedBg} ${t.accentText} text-xs font-bold focus:outline-none focus:ring-2 ${t.accentRing}`}
+                            >
+                              {Array.from({ length: totalDays }, (_, idx) => idx + 1).map(
+                                (d) => {
+                                  const dt = getDayDate(room, d);
+                                  return (
+                                    <option key={d} value={d}>
+                                      Day {d}{dt ? ` · ${formatTripDateCompact(dt)}` : ''}
+                                    </option>
+                                  );
+                                }
+                              )}
+                            </select>
+                          </label>
+                          {todayMatchingDay !== null && todayMatchingDay !== currentDay && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void runUpdateRoom(
+                                  { currentDay: todayMatchingDay },
+                                  `Switched active day to Day ${todayMatchingDay}`
+                                )
+                              }
+                              className={`min-h-[38px] px-2.5 rounded-lg ${accentBtnCls} text-xs font-bold cursor-pointer`}
+                            >
+                              Set Today (Day {todayMatchingDay})
+                            </button>
                           )}
-                        </select>
-                      </label>
-                    )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -1879,7 +1905,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                         <ShieldCheck className="w-4 h-4 text-emerald-500" />
                         <span>
                           {gpsActive
-                            ? 'Broadcasting live phone GPS to tablet'
+                            ? 'Broadcasting live phone GPS to Trip view'
                             : 'Connecting smartphone GPS...'}
                         </span>
                       </div>
@@ -2181,8 +2207,12 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                   </div>
                 </div>
                 <div className={`divide-y ${dividerCls}`}>
-                  {stats.stopDetails.map(({ stop, stopDurationMinutes, etaDate, minutesAway, milesAway, isPassed }, idx) => {
+                  {stats.stopDetails.map(({ stop, stopDurationMinutes, isOvernight, etaDate, minutesAway, milesAway, isPassed }, idx) => {
                     const isEditing = editingStopId === stop.id;
+                    const nextStopDayNumber =
+                      idx < stats.stopDetails.length - 1
+                        ? Math.max(1, Number(stats.stopDetails[idx + 1].stop.dayNumber) || 1)
+                        : undefined;
                     return (
                       <div key={stop.id} className="py-3.5 space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
@@ -2207,6 +2237,14 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                                     Final Destination
                                   </span>
                                 )}
+                                {isOvernight && (
+                                  <span
+                                    className={`px-2 py-0.5 rounded-md ${t.surfaceMutedBg} border ${t.borderColor} ${t.accentText} text-[10px] font-bold inline-flex items-center gap-1 shrink-0`}
+                                  >
+                                    <Moon className="w-3 h-3" />
+                                    <span>Overnight</span>
+                                  </span>
+                                )}
                                 {totalDays > 1 && (
                                   <span
                                     className={`px-2 py-0.5 rounded-md ${t.surfaceMutedBg} border ${t.borderColor} ${t.accentText} text-[10px] font-bold shrink-0`}
@@ -2221,7 +2259,12 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                               </div>
                               <div className={`text-xs ${t.textSecondary} font-mono-tabular break-words`}>
                                 {stop.customLabel}
-                                {stopDurationMinutes > 0 ? ` · ${stopDurationMinutes}m stop` : ''} ·{' '}
+                                {isOvernight
+                                  ? ' · Overnight'
+                                  : stopDurationMinutes > 0
+                                    ? ` · ${stopDurationMinutes}m stop`
+                                    : ''}{' '}
+                                ·{' '}
                                 {idx === 0
                                   ? 'Start'
                                   : isPassed
@@ -2279,6 +2322,8 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                           <StopStoryTriviaEditor
                             stop={stop}
                             isEndpoint={idx === 0 || idx === stats.stopDetails.length - 1}
+                            isOvernight={isOvernight}
+                            nextStopDayNumber={nextStopDayNumber}
                             totalDays={totalDays}
                             tripDate={room.tripDate}
                             dayDates={room.dayDates}
@@ -2339,7 +2384,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                     </span>
                   </h2>
                   <p className={`text-xs ${t.textSecondary}`}>
-                    Choose who picks the music right now—kids can also spin the DJ wheel on the tablet
+                    Choose who picks the music right now—kids can also spin the DJ wheel in Trip view
                   </p>
                 </div>
                 <button
@@ -2723,7 +2768,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
 
                   {profiles.length === 0 ? (
                     <div className={`rounded-2xl border border-dashed ${t.borderColor} ${mutedBoxCls} p-4 text-xs ${t.textSecondary}`}>
-                      No device profiles connected yet. When someone opens Kid Tablet View and names their device, their profile appears here.
+                      No device profiles connected yet. When someone opens Trip View and names their device, their profile appears here.
                     </div>
                   ) : (
                     <div className="space-y-2.5">
@@ -2831,6 +2876,163 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                       })}
                     </div>
                   )}
+
+                  {(() => {
+                    const otherTripsWithProfiles = account.claimedTrips.filter(
+                      (rec) =>
+                        rec.tripId !== tripId &&
+                        rec.room.roomCode.toUpperCase() !== room.roomCode.toUpperCase() &&
+                        (rec.room.deviceProfiles?.length || 0) > 0
+                    );
+                    if (!account.isSignedIn || otherTripsWithProfiles.length === 0) {
+                      return null;
+                    }
+                    const selectedTripRec = otherTripsWithProfiles.find(
+                      (rec) => rec.tripId === assignProfilesTripId
+                    );
+                    const sourceProfiles = selectedTripRec?.room.deviceProfiles || [];
+                    const existingIds = new Set(profiles.map((p) => p.id));
+
+                    return (
+                      <div className={`${mutedBoxCls} p-3.5 space-y-2.5`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs font-bold flex items-center gap-1.5">
+                            <Copy className={`w-3.5 h-3.5 ${t.accentText}`} />
+                            <span>Assign Profiles from Another Trip</span>
+                          </div>
+                          {selectedTripRec && sourceProfiles.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const availableIds = sourceProfiles
+                                  .filter((p) => !existingIds.has(p.id))
+                                  .map((p) => p.id);
+                                setAssignProfileIds(
+                                  assignProfileIds.length === availableIds.length
+                                    ? []
+                                    : availableIds
+                                );
+                              }}
+                              className={`text-[11px] font-semibold ${t.accentText} hover:underline cursor-pointer`}
+                            >
+                              {assignProfileIds.length > 0 &&
+                              assignProfileIds.length ===
+                                sourceProfiles.filter((p) => !existingIds.has(p.id)).length
+                                ? 'Clear All'
+                                : 'Select All'}
+                            </button>
+                          )}
+                        </div>
+
+                        <select
+                          value={assignProfilesTripId}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            setAssignProfilesTripId(nextId);
+                            const matched = otherTripsWithProfiles.find(
+                              (rec) => rec.tripId === nextId
+                            );
+                            setAssignProfileIds(
+                              (matched?.room.deviceProfiles || [])
+                                .filter((p) => !existingIds.has(p.id))
+                                .map((p) => p.id)
+                            );
+                          }}
+                          className={`w-full min-h-[40px] px-3 rounded-xl text-xs ${inputOnCardCls}`}
+                        >
+                          <option value="">Choose a previous trip to copy connected profiles...</option>
+                          {otherTripsWithProfiles.map((rec) => (
+                            <option key={rec.tripId} value={rec.tripId}>
+                              {rec.room.title} ({rec.room.roomCode}) · {rec.room.deviceProfiles?.length || 0} profiles
+                            </option>
+                          ))}
+                        </select>
+
+                        {selectedTripRec && sourceProfiles.length > 0 && (
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap gap-2">
+                              {sourceProfiles.map((prof) => {
+                                const alreadyConnected = existingIds.has(prof.id);
+                                const checked =
+                                  alreadyConnected || assignProfileIds.includes(prof.id);
+                                return (
+                                  <label
+                                    key={prof.id}
+                                    className={`min-h-[36px] px-2.5 py-1 rounded-xl border text-xs flex items-center gap-2 ${
+                                      alreadyConnected
+                                        ? `${t.borderColor} ${t.surfaceBg} ${t.textSecondary} opacity-65 cursor-default`
+                                        : checked
+                                          ? `${t.borderColor} ${t.surfaceBg} font-semibold cursor-pointer`
+                                          : `${t.borderColor} ${t.surfaceBg} ${t.textSecondary} cursor-pointer`
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      disabled={alreadyConnected}
+                                      checked={checked}
+                                      onChange={() => {
+                                        if (alreadyConnected) return;
+                                        setAssignProfileIds((prev) =>
+                                          prev.includes(prof.id)
+                                            ? prev.filter((id) => id !== prof.id)
+                                            : [...prev, prof.id]
+                                        );
+                                      }}
+                                      style={{ accentColor: t.accentHex }}
+                                      className="w-3.5 h-3.5"
+                                    />
+                                    <span>{prof.name}</span>
+                                    <span className="text-[10px] opacity-80">
+                                      {alreadyConnected
+                                        ? '(Connected)'
+                                        : `(${THEMES[prof.theme]?.name || prof.theme})`}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={assignProfileIds.length === 0}
+                              onClick={() => {
+                                const toAdd = sourceProfiles
+                                  .filter(
+                                    (p) =>
+                                      assignProfileIds.includes(p.id) &&
+                                      !existingIds.has(p.id)
+                                  )
+                                  .map((p) => ({
+                                    id: p.id,
+                                    name: p.name,
+                                    theme: p.theme,
+                                    bingoSpottedIds: [],
+                                    bingoScore: 0,
+                                    spottedPlates: [],
+                                    triviaAnswers: {},
+                                    lastActiveAt: new Date().toISOString(),
+                                  }));
+                                if (toAdd.length === 0) return;
+                                const merged = [...profiles, ...toAdd].slice(0, 16);
+                                void runUpdateRoom(
+                                  { deviceProfiles: merged },
+                                  `Connected ${toAdd.length} kid profile${toAdd.length === 1 ? '' : 's'} to this trip`
+                                );
+                                setAssignProfilesTripId('');
+                                setAssignProfileIds([]);
+                              }}
+                              className={`min-h-[40px] px-3.5 rounded-xl ${accentBtnCls} text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-45`}
+                            >
+                              <UserPlus className="w-3.5 h-3.5" />
+                              <span>
+                                Connect Selected Profiles ({assignProfileIds.length})
+                              </span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </section>
               );
             })()}
@@ -2849,7 +3051,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                     Mystery Snack Vault
                   </h2>
                   <p className={`text-xs ${t.textSecondary}`}>
-                    Tap &ldquo;Reveal Snack Now&rdquo; to surprise the kids on their tablet
+                    Tap &ldquo;Reveal Snack Now&rdquo; to surprise the kids in Trip view
                   </p>
                 </div>
               </div>
@@ -2882,7 +3084,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                             );
                             void runUpdateRoom(
                               { snacks: nextSnacks },
-                              `Revealed ${snack.title} on tablet!`
+                              `Revealed ${snack.title} in Trip view!`
                             );
                           }}
                           className={`min-h-[44px] px-3.5 rounded-xl ${accentBtnCls} text-xs font-bold cursor-pointer`}
@@ -3214,7 +3416,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                     className={`min-h-[38px] px-3 rounded-xl ${accentBtnCls} text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer`}
                   >
                     <Share2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Share with Parent</span>
+                    <span>Share Management</span>
                   </button>
                   <button
                     type="button"
@@ -3222,7 +3424,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                     className={`min-h-[38px] px-3 rounded-xl ${secondaryOnMutedBtnCls} text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer`}
                   >
                     <Tablet className={`w-3.5 h-3.5 ${t.accentText} shrink-0`} />
-                    <span>Share with Kids</span>
+                    <span>Share Trip View</span>
                   </button>
                 </div>
               </div>
@@ -3456,12 +3658,12 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (newParentPinInput.trim().length < 4) {
-                      showNotice('Parent PIN must be at least 4 characters');
+                      showNotice('Management PIN must be at least 4 characters');
                       return;
                     }
                     void runUpdateRoom(
                       {},
-                      'Updated Parent Control PIN!',
+                      'Updated Management PIN!',
                       { newParentPin: newParentPinInput.trim() }
                     ).then((ok) => {
                       if (ok) setNewParentPinInput('');
@@ -3471,14 +3673,14 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                 >
                   <div className="flex-1">
                     <label className={`block text-xs font-semibold ${t.textSecondary} mb-1`}>
-                      Change Parent Control PIN (Separate from Kid Trip PIN)
+                      Change Management PIN (Separate from Kid Trip PIN)
                     </label>
                     <input
                       type="password"
                       inputMode="numeric"
                       value={newParentPinInput}
                       onChange={(e) => setNewParentPinInput(e.target.value)}
-                      placeholder="New 4+ digit Parent PIN"
+                      placeholder="New 4+ digit Management PIN"
                       className={`w-full min-h-[42px] px-3 rounded-xl font-mono-tabular text-sm ${inputOnCardCls}`}
                     />
                   </div>
@@ -3486,14 +3688,14 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                     type="submit"
                     className={`min-h-[42px] px-4 rounded-xl ${accentBtnCls} text-xs font-semibold cursor-pointer whitespace-nowrap`}
                   >
-                    Update Parent PIN
+                    Update Management PIN
                   </button>
                 </form>
               )}
 
               <div>
                 <label className={`block text-xs font-semibold ${t.textSecondary} mb-2`}>
-                  Default Map Car Icon (kids can also customize on tablet)
+                  Default Map Car Icon (kids can also customize in Trip view)
                 </label>
                 <VehicleIconPicker
                   theme={room.theme}
@@ -3507,7 +3709,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
 
               <div>
                 <label className={`block text-xs font-semibold ${t.textSecondary} mb-2`}>
-                  Trip Visual Theme (Tablet &amp; Parent Panel)
+                  Trip Visual Theme (Trip &amp; Management Views)
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {THEME_LIST.map((themeOpt) => {
@@ -3905,7 +4107,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                   Picture Road Trip Bingo ({room.bingo.items.length})
                 </h2>
                 <p className={`text-xs ${t.textSecondary}`}>
-                  Every item displays a clear picture on the tablet so younger kids who can&apos;t read yet can play right away.
+                  Every item displays a clear picture in Trip view so younger kids who can&apos;t read yet can play right away.
                 </p>
               </div>
 
@@ -4253,7 +4455,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>For Another Parent</span>
+                <span>Management View</span>
               </button>
               <button
                 type="button"
@@ -4268,14 +4470,14 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                 }`}
               >
                 <Tablet className="w-3.5 h-3.5 shrink-0" />
-                <span>For Kids&apos; Tablet</span>
+                <span>Trip View</span>
               </button>
             </div>
 
             <p className={`text-xs ${t.textSecondary} leading-relaxed`}>
               {shareAudience === 'tablet'
-                ? `Opens the live Kid Tablet View directly for this trip—no Parent PIN or Google login needed (Trip ${room.roomCode}, Kid PIN ${room.kidAccessPin || '0000'}).`
-                : 'Opens the PIN-protected Parent Control Panel so another parent can co-manage the trip or claim it to their own My Trips list. Share your Parent Control PIN separately.'}
+                ? `Opens the live Trip View directly for this trip—no Management PIN or Google login needed (Trip ${room.roomCode}, Kid PIN ${room.kidAccessPin || '0000'}).`
+                : 'Opens the PIN-protected Management View so another parent can co-manage the trip or claim it to their own My Trips list. Share your Management PIN separately.'}
             </p>
 
             {supportsNativeShare && (
@@ -4287,8 +4489,8 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                 <Share2 className="w-4 h-4 shrink-0" />
                 <span>
                   {shareAudience === 'tablet'
-                    ? 'Share Kid Link via Device Menu'
-                    : 'Share Parent Link via Device Menu'}
+                    ? 'Share Trip View Link via Device Menu'
+                    : 'Share Management Link via Device Menu'}
                 </span>
               </button>
             )}
@@ -4296,8 +4498,8 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
             <div className="space-y-2">
               <label className={`block text-xs font-semibold ${t.textSecondary}`}>
                 {shareAudience === 'tablet'
-                  ? 'Kid Tablet View Link'
-                  : 'Parent Control Panel Link'}
+                  ? 'Trip View Link'
+                  : 'Management View Link'}
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -4337,16 +4539,16 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
                     src={shareQrDataUrl}
                     alt={
                       shareAudience === 'tablet'
-                        ? 'QR code to open Kid Tablet View'
-                        : 'QR code to open Parent Control Panel'
+                        ? 'QR code to open Trip View'
+                        : 'QR code to open Management View'
                     }
                     className="w-36 h-36"
                   />
                 </div>
                 <div className={`text-[11px] ${t.textSecondary}`}>
                   {shareAudience === 'tablet'
-                    ? 'Or scan this QR code on a kid’s tablet or phone to jump straight into the trip.'
-                    : 'Or have the other parent scan this QR code with their phone camera.'}
+                    ? 'Or scan this QR code on a kid’s tablet or phone to jump straight into Trip View.'
+                    : 'Or have a co-manager scan this QR code with their phone camera.'}
                 </div>
               </div>
             )}
@@ -4356,7 +4558,7 @@ export const ParentControlPanel: React.FC<ParentControlPanelProps> = ({
 
       {/* Mobile-First Thumb-Zone Bottom Tab Bar */}
       <nav
-        aria-label="Parent control sections"
+        aria-label="Management view sections"
         className={`fixed bottom-0 left-0 right-0 z-30 ${t.surfaceBg} backdrop-blur-md border-t ${t.borderColor} px-2 pt-1.5 pb-safe`}
       >
         <div className="max-w-4xl mx-auto grid grid-cols-4 gap-1">
